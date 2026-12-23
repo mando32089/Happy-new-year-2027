@@ -58,6 +58,7 @@ import { HelpScreen } from './components/screens/HelpScreen';
 import {
   ConfirmResetModal,
   EarTuneModal,
+  ExternalAudioModal,
   FullscreenVisualizer,
   OutputDeviceModal,
   SavePresetModal,
@@ -152,6 +153,12 @@ export default function App() {
   const [earModalOpen, setEarModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [fullscreenViz, setFullscreenViz] = useState(false);
+  const [extModalOpen, setExtModalOpen] = useState(false);
+  const [extAccepted, setExtAccepted] = useState(false);
+  const [extActive, setExtActive] = useState(false);
+  const [extLabel, setExtLabel] = useState('');
+  const [extError, setExtError] = useState<string | null>(null);
+  const [extBusy, setExtBusy] = useState(false);
   const [sleepEndTs, setSleepEndTs] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
 
@@ -217,6 +224,7 @@ export default function App() {
         setOutputModalOpen(false);
         setEarModalOpen(false);
         setResetModalOpen(false);
+        setExtModalOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -292,6 +300,15 @@ export default function App() {
     return () => {
       objectUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
       dspEngine.dispose();
+    };
+  }, []);
+
+  // Expose read-only audio node snapshot for automated DSP verification
+  useEffect(() => {
+    (window as unknown as { __eqMasterAudioSnapshot?: () => ReturnType<typeof dspEngine.getAudioDebugSnapshot> }).__eqMasterAudioSnapshot =
+      () => dspEngine.getAudioDebugSnapshot();
+    return () => {
+      delete (window as unknown as { __eqMasterAudioSnapshot?: () => ReturnType<typeof dspEngine.getAudioDebugSnapshot> }).__eqMasterAudioSnapshot;
     };
   }, []);
 
@@ -655,6 +672,43 @@ export default function App() {
     setState((prev) => ({ ...prev, ktv: { ...prev.ktv, mode, ...presets[mode] } }));
   }, []);
 
+  const handleStopExternalCapture = useCallback(() => {
+    dspEngine.stopExternalCapture();
+    setExtActive(false);
+    setExtLabel('');
+    setExtError(null);
+    showToast('ปิดการรับเสียงจากแอปภายนอกแล้ว');
+  }, [showToast]);
+
+  const handleStartExternalCapture = useCallback(
+    async (mode: 'display' | 'input') => {
+      if (!extAccepted) {
+        setExtError('กรุณาติ๊กยอมรับและอนุญาตสิทธิ์รับเสียงภายนอกก่อนครับ');
+        return;
+      }
+      setExtBusy(true);
+      setExtError(null);
+      const res = await dspEngine.startExternalCapture(mode, () => {
+        setExtActive(false);
+        setExtLabel('');
+        showToast('หยุดการแชร์เสียงจากแอปภายนอกแล้ว');
+      });
+      setExtBusy(false);
+      if (!res.ok) {
+        setExtActive(false);
+        setExtError(res.error ?? 'ไม่สามารถเริ่มรับเสียงภายนอกได้');
+        return;
+      }
+      setExtActive(true);
+      setExtLabel(res.label ?? 'เสียงภายนอก');
+      setIsPlaying(false);
+      // Automatically turn DSP ON so sliders immediately shape the external audio
+      setState((prev) => ({ ...prev, dspOn: true }));
+      showToast('เชื่อมต่อเสียงภายนอกสำเร็จ · DSP เปิดอัตโนมัติแล้ว');
+    },
+    [extAccepted, showToast],
+  );
+
   const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
 
   // Bass flash safe subtle border glow on root when enabled in PARTY
@@ -686,6 +740,15 @@ export default function App() {
           dspEngine.ensureContext();
           setState((p) => ({ ...p, superDspOn: !p.superDspOn }));
         }}
+        extActive={extActive}
+        onToggleExt={() => {
+          if (extActive) {
+            handleStopExternalCapture();
+          } else {
+            setExtError(null);
+            setExtModalOpen(true);
+          }
+        }}
         outputDevice={state.outputDevice}
         latencyMode={state.adv.latencyMode}
         peakDb={meters.peakDb}
@@ -694,6 +757,28 @@ export default function App() {
         lang={state.adv.language}
         locked={locked}
       />
+
+      {!state.dspOn && (
+        <div
+          role="alert"
+          className="shrink-0 px-3 py-1.5 bg-amber-950/85 border-b border-amber-500/45 flex items-center justify-between gap-2 text-xs text-amber-100"
+        >
+          <span className="truncate">
+            โหมด BYPASS (DSP OFF) — การปรับ EQ / เฟดเดอร์จะยังไม่เปลี่ยนเสียงจนกว่าจะเปิด DSP
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              dspEngine.ensureContext();
+              setState((p) => ({ ...p, dspOn: true }));
+              showToast('เปิด DSP ON แล้ว — เสียงเปลี่ยนตามการปรับทันที');
+            }}
+            className="hw-btn hw-btn-active-cyan rounded-md px-3 h-7 text-[11px] font-bold text-cyan-100 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            เปิด DSP ON
+          </button>
+        </div>
+      )}
 
       <main className="flex-1 min-h-0 overflow-hidden relative bg-[#080b10]">
         {activeTab === 'MIX' && (
@@ -747,6 +832,15 @@ export default function App() {
             onToggleDsp={() => {
               dspEngine.ensureContext();
               setState((p) => ({ ...p, dspOn: !p.dspOn }));
+            }}
+            extActive={extActive}
+            onToggleExt={() => {
+              if (extActive) {
+                handleStopExternalCapture();
+              } else {
+                setExtError(null);
+                setExtModalOpen(true);
+              }
             }}
           />
         )}
@@ -895,7 +989,12 @@ export default function App() {
                 durationSec: 0,
               };
               setTracks((p) => [...p, item]);
-              showToast(`เพิ่มลิงก์ "${title}" แล้ว`);
+              showToast(`เพิ่มลิงก์ "${title}" แล้ว · กดรับเสียง YouTube/Spotify เพื่อปรับ EQ`);
+            }}
+            extActive={extActive}
+            onOpenExternalAudio={() => {
+              setExtError(null);
+              setExtModalOpen(true);
             }}
             onSelectTrack={playTrackById}
             onRemoveTrack={(id) => {
@@ -1014,7 +1113,7 @@ export default function App() {
         {activeTab === 'RTA' && (
           <RtaScreen
             meters={meters}
-            isPlaying={isPlaying}
+            isPlaying={isPlaying || extActive}
             onOpenFullscreen={() => setFullscreenViz(true)}
           />
         )}
@@ -1148,6 +1247,10 @@ export default function App() {
           dspEngine.stopDemoLoop();
           dspEngine.stopTestSignal();
           dspEngine.stopMicrophone();
+          dspEngine.stopExternalCapture();
+          setExtActive(false);
+          setExtLabel('');
+          setExtError(null);
           setIsPlaying(false);
           setActiveTestSignal(null);
           demoElapsedRef.current = 0;
@@ -1160,6 +1263,22 @@ export default function App() {
           window.localStorage.removeItem(STORAGE_KEY);
           showToast('คืนค่าเริ่มต้นทั้งหมดแล้ว');
         }}
+      />
+      <ExternalAudioModal
+        open={extModalOpen}
+        extActive={extActive}
+        extLabel={extLabel}
+        extError={extError}
+        extAccepted={extAccepted}
+        extBusy={extBusy}
+        meters={meters}
+        onAcceptChange={(accepted) => {
+          setExtAccepted(accepted);
+          if (accepted) setExtError(null);
+        }}
+        onStartCapture={handleStartExternalCapture}
+        onStopCapture={handleStopExternalCapture}
+        onClose={() => setExtModalOpen(false)}
       />
       <FullscreenVisualizer
         open={fullscreenViz}

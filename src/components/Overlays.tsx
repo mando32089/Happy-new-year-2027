@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Monitor, Radio, ShieldCheck, Volume2, X } from 'lucide-react';
 import { MeterSnapshot, OutputDeviceId } from '../types/dsp';
 import { ROOM_TUNE_FREQS, formatFreq } from '../audio/dspMath';
 import { LedDot } from './HardwareControls';
@@ -331,3 +331,194 @@ export function FullscreenVisualizer({
     </div>
   );
 }
+
+export function ExternalAudioModal({
+  open,
+  extActive,
+  extLabel,
+  extError,
+  extAccepted,
+  extBusy,
+  meters,
+  onAcceptChange,
+  onStartCapture,
+  onStopCapture,
+  onClose,
+}: {
+  open: boolean;
+  extActive: boolean;
+  extLabel: string;
+  extError: string | null;
+  extAccepted: boolean;
+  extBusy: boolean;
+  meters: MeterSnapshot;
+  onAcceptChange: (accepted: boolean) => void;
+  onStartCapture: (mode: 'display' | 'input') => void;
+  onStopCapture: () => void;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  const meterPct = Math.max(0, Math.min(100, ((meters.rmsDb + 60) / 60) * 100));
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="เชื่อมต่อเสียงจากแอปภายนอก"
+    >
+      <div
+        className="hw-panel rounded-xl w-full max-w-lg p-5 flex flex-col gap-3.5 border-cyan-500/40 max-h-[90dvh] overflow-y-auto hw-scroll"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-400/35 flex items-center justify-center shrink-0">
+              <Radio className="w-4 h-4 text-cyan-300" />
+            </div>
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-cyan-200">
+                รับเสียงจากแอปภายนอก (YouTube · Spotify · อื่น ๆ)
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                ส่งเสียงจากแอปเพลงอื่นเข้ามาผ่านวงจร EQ · FX · DYN · XOV ของ EQ Master PRO แบบเรียลไทม์
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="ปิดหน้าต่าง"
+            className="hw-btn rounded-lg w-8 h-8 flex items-center justify-center text-slate-300 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Live Status & Master ON/OFF Toggle */}
+        <div className="hw-panel-deep rounded-lg p-3 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{
+                  backgroundColor: extActive ? '#34d399' : '#64748b',
+                  boxShadow: extActive ? '0 0 8px #34d399' : 'none',
+                }}
+              />
+              <span className="text-xs font-bold text-slate-100 truncate">
+                {extActive ? `กำลังรับเสียง: ${extLabel}` : 'สถานะ: ปิดอยู่ (EXT OFF)'}
+              </span>
+            </div>
+            <div className="mt-2 h-2 rounded-full bg-[#090d12] overflow-hidden border border-[#222d3a]">
+              <div
+                className="h-full transition-[width] duration-75"
+                style={{
+                  width: `${extActive ? meterPct : 0}%`,
+                  background: 'linear-gradient(90deg, #2dd4bf 0%, #f59e0b 78%, #ef4444 100%)',
+                }}
+              />
+            </div>
+            <div className="text-[10px] font-mono-tech text-slate-400 mt-1">
+              {extActive ? `LEVEL ${meters.rmsDb.toFixed(1)} dB · DSP เปิดอัตโนมัติ` : 'กดยอมรับด้านล่างแล้วเลือกแหล่งเสียงเพื่อเริ่มขอสิทธิ์'}
+            </div>
+          </div>
+          {extActive && (
+            <button
+              type="button"
+              onClick={onStopCapture}
+              className="hw-btn hw-btn-active-red rounded-lg px-4 h-10 text-xs font-bold text-rose-200 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              ปิด (EXT OFF)
+            </button>
+          )}
+        </div>
+
+        {/* Mandatory Consent / Permission Acceptance */}
+        <label className="hw-panel rounded-lg p-3 flex items-start gap-2.5 cursor-pointer border-amber-500/30 hover:border-amber-400/50">
+          <input
+            type="checkbox"
+            checked={extAccepted}
+            onChange={(e) => onAcceptChange(e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-cyan-400 cursor-pointer shrink-0"
+          />
+          <div className="text-xs text-slate-200 leading-relaxed">
+            <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              ยอมรับและอนุญาตสิทธิ์รับเสียงภายนอก
+            </span>
+            <p className="text-[11px] text-slate-300 mt-0.5">
+              ฉันยินยอมให้ EQ Master PRO ขออนุญาตผ่านเบราว์เซอร์เพื่อนำสัญญาณเสียงจากแอป/แท็บเพลงที่เลือกมาประมวลผล EQ และเอฟเฟกต์ในเครื่องนี้เท่านั้น (ไม่มีการบันทึกหรือส่งออกเสียงไปที่อื่น)
+            </p>
+          </div>
+        </label>
+
+        {/* Source Selection Buttons */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={!extAccepted || extBusy}
+            onClick={() => onStartCapture('display')}
+            className={`hw-btn rounded-xl p-3 flex items-start gap-2.5 text-left transition ${
+              !extAccepted || extBusy
+                ? 'opacity-45 cursor-not-allowed'
+                : 'hw-btn-active-cyan cursor-pointer hover:brightness-110'
+            }`}
+          >
+            <Monitor className="w-5 h-5 text-cyan-300 shrink-0 mt-0.5" />
+            <div>
+              <div className="text-xs font-bold text-cyan-200">
+                {extBusy ? 'กำลังขออนุญาต...' : 'จับเสียงแท็บ / หน้าจอระบบ'}
+              </div>
+              <div className="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                YouTube · YouTube Premium · Spotify Web · SoundCloud (ติ๊ก &quot;แชร์เสียง&quot;)
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={!extAccepted || extBusy}
+            onClick={() => onStartCapture('input')}
+            className={`hw-btn rounded-xl p-3 flex items-start gap-2.5 text-left transition ${
+              !extAccepted || extBusy
+                ? 'opacity-45 cursor-not-allowed'
+                : 'hw-btn-active-amber cursor-pointer hover:brightness-110'
+            }`}
+          >
+            <Volume2 className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+            <div>
+              <div className="text-xs font-bold text-amber-200">
+                {extBusy ? 'กำลังขออนุญาต...' : 'รับเสียงจาก Line-In / AUX / ไมค์'}
+              </div>
+              <div className="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                ใช้ได้ทั้งคอมพิวเตอร์ Android และ iOS ผ่านสิทธิ์รับเสียงของอุปกรณ์
+              </div>
+            </div>
+          </button>
+        </div>
+
+        {/* Error Message */}
+        {extError && (
+          <div className="rounded-lg bg-rose-950/60 border border-rose-500/40 px-3 py-2 text-xs text-rose-200 leading-relaxed">
+            {extError}
+          </div>
+        )}
+
+        {/* Honest Platform Note */}
+        <div className="text-[11px] text-slate-400 leading-relaxed border-t border-[#1e2733] pt-2.5 space-y-1">
+          <div className="font-bold text-slate-300">วิธีใช้งานให้เสียงปรับตามมือทันที:</div>
+          <p>
+            • <strong className="text-slate-200">คอมพิวเตอร์ (Chrome/Edge):</strong> เปิด YouTube / YouTube Premium / Spotify Web ไว้อีกแท็บ → กดปุ่ม <strong className="text-cyan-300">จับเสียงแท็บ / หน้าจอระบบ</strong> → เลือกแท็บเพลงและติ๊กช่อง <strong className="text-slate-200">แชร์เสียงแท็บ</strong> จากนั้นสลับกลับมาเลื่อน EQ ได้เลย
+          </p>
+          <p>
+            • <strong className="text-slate-200">มือถือ Android / iOS:</strong> ระบบปฏิบัติการจะไม่อนุญาตให้เว็บแอปดักฟังเสียงเบื้องหลังของแอป native (YouTube App / Spotify App) โดยตรง เพื่อปรับเสียงแบบดักข้ามแอปบนมือถือให้ใช้โหมด <strong className="text-amber-300">Line-In / AUX</strong> หรือบิลด์เป็น <strong className="text-cyan-300">Android APK</strong> ผ่าน GitHub Actions ครับ
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+

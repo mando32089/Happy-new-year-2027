@@ -327,7 +327,7 @@ export function createDefaultAdv(): AdvState {
 
 export function createDefaultAppState(): SavedAppState {
   return {
-    dspOn: false,
+    dspOn: true,
     superDspOn: false,
     outputDevice: 'PHONE_SPEAKER',
     activePresetId: 'luk_thung',

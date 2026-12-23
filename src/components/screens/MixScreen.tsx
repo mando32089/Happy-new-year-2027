@@ -8,6 +8,7 @@ import {
   Pin,
   Play,
   Pause,
+  Radio,
   SkipBack,
   SkipForward,
   Timer,
@@ -52,6 +53,8 @@ interface MixScreenProps {
   micOn: boolean;
   dspOn: boolean;
   onToggleDsp: () => void;
+  extActive: boolean;
+  onToggleExt: () => void;
 }
 
 interface StripDef {
@@ -109,6 +112,8 @@ export function MixScreen({
   micOn,
   dspOn,
   onToggleDsp,
+  extActive,
+  onToggleExt,
 }: MixScreenProps) {
   const { mix, fx, xov, spa } = profile;
   const sigNorm = Math.max(0, Math.min(1, (meters.rmsDb + 60) / 60));
@@ -554,7 +559,7 @@ export function MixScreen({
             label={`${s.title} fader`}
             color={s.color}
             capStyle={s.capStyle ?? 'metal'}
-            meterLevel={isPlaying || micOn ? level : 0}
+            meterLevel={isPlaying || micOn || extActive ? level : 0}
             heightClass="h-full"
             disabled={locked}
             onChange={s.onChange}
@@ -631,6 +636,19 @@ export function MixScreen({
 
         <button type="button" aria-label="ปักหมุดหน้าจอ" onClick={onToggleStayAwake} className={`hw-btn rounded-lg w-9 h-9 flex items-center justify-center cursor-pointer shrink-0 ${stayAwake ? 'hw-btn-active-cyan text-cyan-300' : 'text-slate-300'}`} title="Pin / Stay Awake">
           <Pin className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          aria-label="รับเสียงจากแอปภายนอก"
+          onClick={onToggleExt}
+          aria-pressed={extActive}
+          className={`sm:hidden hw-btn rounded-lg px-2.5 h-9 flex items-center justify-center gap-1.5 text-xs font-display font-bold cursor-pointer shrink-0 whitespace-nowrap ${
+            extActive ? 'hw-btn-active-green text-emerald-200' : 'text-cyan-200 border-cyan-500/40'
+          }`}
+        >
+          <Radio className="w-3.5 h-3.5" />
+          <span>{extActive ? 'EXT ON' : 'EXT'}</span>
         </button>
 
         <button type="button" aria-label="โหมดหูฟัง" onClick={onToggleHeadphone} className={`hw-btn rounded-lg px-3 h-9 flex-1 flex items-center justify-center gap-1.5 text-xs font-display font-bold cursor-pointer shrink-0 whitespace-nowrap ${headphoneMode ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-300'}`}>

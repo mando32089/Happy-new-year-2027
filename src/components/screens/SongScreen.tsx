@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   Plus,
+  Radio,
   Repeat,
   Shuffle,
   SkipBack,
@@ -26,6 +27,8 @@ interface SongScreenProps {
   meters: MeterSnapshot;
   onAddFiles: (files: FileList | null) => void;
   onAddYoutubeLink: (url: string, title: string) => void;
+  extActive: boolean;
+  onOpenExternalAudio: () => void;
   onSelectTrack: (id: string) => void;
   onRemoveTrack: (id: string) => void;
   onClearPlaylist: () => void;
@@ -51,6 +54,8 @@ export function SongScreen({
   meters,
   onAddFiles,
   onAddYoutubeLink,
+  extActive,
+  onOpenExternalAudio,
   onSelectTrack,
   onRemoveTrack,
   onClearPlaylist,
@@ -158,6 +163,18 @@ export function SongScreen({
         >
           <Play className="w-3 h-3 fill-current" />
           <span>ลิงก์ YouTube</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenExternalAudio}
+          aria-pressed={extActive}
+          className={`hw-btn rounded-lg px-3.5 h-9 flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+            extActive ? 'hw-btn-active-green text-emerald-200' : 'text-cyan-200 border-cyan-500/40'
+          }`}
+        >
+          <Radio className="w-3.5 h-3.5" />
+          <span>{extActive ? 'รับเสียงภายนอก: เปิดอยู่' : 'รับเสียง YouTube/Spotify'}</span>
         </button>
 
         <button

@@ -33,6 +33,8 @@ interface ConsoleHeaderProps {
   onToggleDsp: () => void;
   superDspOn: boolean;
   onToggleSuperDsp: () => void;
+  extActive: boolean;
+  onToggleExt: () => void;
   outputDevice: OutputDeviceId;
   latencyMode: LatencyMode;
   peakDb: number;
@@ -95,6 +97,8 @@ export function ConsoleHeader({
   onToggleDsp,
   superDspOn,
   onToggleSuperDsp,
+  extActive,
+  onToggleExt,
   outputDevice,
   latencyMode,
   peakDb,
@@ -247,6 +251,21 @@ export function ConsoleHeader({
           <LedDot on={superDspOn} color="amber" />
           <span className="hidden sm:inline">{superDspOn ? 'SUPER DSP ON' : 'SUPER DSP OFF'}</span>
           <span className="sm:hidden">{superDspOn ? 'SUPER ON' : 'SUPER'}</span>
+        </button>
+
+        {/* External App Audio ON / OFF (shown sm+ in header; available in MIX/SONG on narrow phones) */}
+        <button
+          type="button"
+          onClick={onToggleExt}
+          aria-pressed={extActive}
+          title="รับเสียงจากแอปภายนอก (YouTube · Spotify · Line-In)"
+          className={`hidden sm:flex rounded-lg px-2 sm:px-3 py-1.5 items-center gap-1.5 shrink-0 font-display font-bold text-xs sm:text-sm tracking-wide cursor-pointer whitespace-nowrap ${
+            extActive ? 'hw-btn hw-btn-active-green text-emerald-200' : 'hw-btn text-slate-200'
+          }`}
+        >
+          <LedDot on={extActive} color="green" />
+          <span className="hidden md:inline">{extActive ? 'EXT ON' : 'EXT OFF'}</span>
+          <span className="md:hidden">EXT</span>
         </button>
 
         {/* Cross-OS PWA Install Button (auto-hides when installed standalone) */}

@@ -319,6 +319,12 @@ export function VerticalFader({
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
       e.preventDefault();
       onChange(clampFinite(value - d, min, max, value));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      onChange(min);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      onChange(max);
     }
   };
 

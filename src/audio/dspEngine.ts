@@ -188,6 +188,14 @@ class DspEngine {
   private micReverbGain: GainNode | null = null;
   private micAnalyser: AnalyserNode | null = null;
 
+  // External App / System / Line-In Audio Capture (YouTube, Spotify Web, AUX, etc.)
+  private extStream: MediaStream | null = null;
+  private extSource: MediaStreamAudioSourceNode | null = null;
+  private extGain: GainNode | null = null;
+  private extMode: 'display' | 'input' | null = null;
+  private extLabel = '';
+  private extOnEndedCb: (() => void) | null = null;
+
   // 8D auto-pan phase
   private pan8dTimer: number | null = null;
   private pan8dPhase = 0;
@@ -601,7 +609,7 @@ class DspEngine {
     }
 
     const now = this.ctx.currentTime;
-    const tau = 0.025;
+    const tau = 0.015;
 
     // Crossfade smoothly between dry bypass and full DSP chain
     this.bypassDryGain.gain.setTargetAtTime(dspOn ? 0 : 1, now, tau);
@@ -842,11 +850,11 @@ class DspEngine {
       }
     }
 
-    // Master output gain (with gentle scaling so 38% is audible and pleasant)
+    // Master output gain (smooth 0% = silent through 100% nominal up to 300% boost)
     const masterScale = clampFinite(profile.mix.master, 0, 2, 1);
     const mainNorm = clampFinite(profile.mix.main, 0, 300, 100) / 100;
     const gainAll = dbToLinear(clampFinite(dyn.gainAllDb, -12, 12, 0));
-    const safeOut = clampFinite(masterScale * Math.max(0.25, mainNorm * 1.45) * gainAll * 0.72, 0, 2.0, 0.7);
+    const safeOut = clampFinite(masterScale * mainNorm * gainAll * 0.92, 0, 2.2, 0.7);
     this.masterGainNode?.gain.setTargetAtTime(safeOut, now, tau);
   }
 
@@ -1454,6 +1462,163 @@ class DspEngine {
     this.micAnalyser = null;
   }
 
+  // ===== External App / System / Line-In Audio Capture (routed through full DSP chain) =====
+  public async startExternalCapture(
+    mode: 'display' | 'input',
+    onEnded?: () => void,
+  ): Promise<{ ok: boolean; label?: string; error?: string }> {
+    this.stopExternalCapture();
+    const ctx = this.ensureContext();
+    if (!ctx || !this.inputBus) {
+      return { ok: false, error: 'เบราว์เซอร์ไม่รองรับ Web Audio API' };
+    }
+    if (!navigator.mediaDevices) {
+      return { ok: false, error: 'กรุณาเปิดผ่าน HTTPS หรือ localhost เพื่อขอสิทธิ์จับเสียง' };
+    }
+
+    try {
+      let stream: MediaStream;
+      let label = '';
+
+      if (mode === 'display') {
+        if (typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+          return {
+            ok: false,
+            error:
+              'เบราว์เซอร์นี้ไม่รองรับการจับเสียงจากแท็บ/หน้าจอ (แนะนำใช้ Chrome/Edge บนคอม หรือเลือกโหมด Line-In/ไมค์ หรือติดตั้ง APK)',
+          };
+        }
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          } as MediaTrackConstraints,
+        });
+        const audioTracks = stream.getAudioTracks();
+        if (audioTracks.length === 0) {
+          stream.getTracks().forEach((t) => t.stop());
+          return {
+            ok: false,
+            error: 'ไม่ได้ติ๊ก "แชร์เสียงแท็บ / แชร์เสียงระบบ" กรุณากดเริ่มใหม่และติ๊กเลือกเสียงด้วยครับ',
+          };
+        }
+        // Mute video track (keep it alive if browser requires it, but disable rendering overhead)
+        stream.getVideoTracks().forEach((vt) => {
+          vt.enabled = false;
+        });
+        label = audioTracks[0].label || 'แท็บ / ระบบ (YouTube · Spotify Web)';
+      } else {
+        if (typeof navigator.mediaDevices.getUserMedia !== 'function') {
+          return { ok: false, error: 'เบราว์เซอร์นี้ไม่รองรับการขอสิทธิ์ช่องเสียงเข้า (Line-In / ไมค์)' };
+        }
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+        });
+        const audioTracks = stream.getAudioTracks();
+        label = audioTracks[0]?.label || 'Line-In / AUX / ไมโครโฟน';
+      }
+
+      this.extStream = stream;
+      this.extMode = mode;
+      this.extLabel = label;
+      this.extOnEndedCb = onEnded ?? null;
+
+      this.extSource = ctx.createMediaStreamSource(stream);
+      this.extGain = ctx.createGain();
+      this.extGain.gain.value = 1.0;
+      this.extSource.connect(this.extGain);
+      this.extGain.connect(this.inputBus);
+
+      // Pause internal demo/player to avoid overlapping audio
+      this.pausePlayer();
+      this.stopDemoLoop();
+
+      // Auto-clean up if user clicks browser's "Stop sharing" button
+      const watchTracks = stream.getAudioTracks().concat(stream.getVideoTracks());
+      watchTracks.forEach((t) => {
+        t.onended = () => {
+          if (this.extStream === stream) {
+            const cb = this.extOnEndedCb;
+            this.stopExternalCapture();
+            cb?.();
+          }
+        };
+      });
+
+      return { ok: true, label };
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        return { ok: false, error: 'คุณยกเลิกหรือไม่อนุญาตสิทธิ์จับเสียง (กดเปิดใหม่เพื่อขออนุญาตอีกครั้ง)' };
+      }
+      if (name === 'NotFoundError') {
+        return { ok: false, error: 'ไม่พบแหล่งเสียงหรืออุปกรณ์ Line-In / ไมโครโฟน' };
+      }
+      return { ok: false, error: 'ไม่สามารถเริ่มรับเสียงภายนอกได้ กรุณาลองใหม่อีกครั้ง' };
+    }
+  }
+
+  public stopExternalCapture(): void {
+    this.extOnEndedCb = null;
+    if (this.extStream) {
+      this.extStream.getTracks().forEach((t) => {
+        t.onended = null;
+        try {
+          t.stop();
+        } catch {
+          // ignore
+        }
+      });
+      this.extStream = null;
+    }
+    try {
+      this.extSource?.disconnect();
+      this.extGain?.disconnect();
+    } catch {
+      // ignore
+    }
+    this.extSource = null;
+    this.extGain = null;
+    this.extMode = null;
+    this.extLabel = '';
+  }
+
+  public getExternalCaptureStatus(): { active: boolean; mode: 'display' | 'input' | null; label: string } {
+    return {
+      active: Boolean(this.extStream),
+      mode: this.extMode,
+      label: this.extLabel,
+    };
+  }
+
+  public getAudioDebugSnapshot(): {
+    ctxState: string;
+    dspOn: boolean;
+    dryGain: number;
+    wetGain: number;
+    masterGain: number;
+    lowTrimDb: number;
+    eqL0Db: number;
+    extActive: boolean;
+  } {
+    return {
+      ctxState: this.ctx?.state ?? 'uninitialized',
+      dspOn: this.currentDspOn,
+      dryGain: this.bypassDryGain?.gain.value ?? 1,
+      wetGain: this.dspWetGain?.gain.value ?? 0,
+      masterGain: this.masterGainNode?.gain.value ?? 1,
+      lowTrimDb: this.lowTrimNode?.gain.value ?? 0,
+      eqL0Db: this.eqNodesL[0]?.gain.value ?? 0,
+      extActive: Boolean(this.extStream),
+    };
+  }
+
   // ===== Real-time Metering =====
   public sampleMeters(): MeterSnapshot {
     const now = performance.now();
@@ -1580,6 +1745,7 @@ class DspEngine {
     this.stopDemoLoop();
     this.stopTestSignal();
     this.stopMicrophone();
+    this.stopExternalCapture();
     if (this.deckAUrl) {
       URL.revokeObjectURL(this.deckAUrl);
       this.deckAUrl = null;
