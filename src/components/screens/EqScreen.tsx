@@ -37,7 +37,16 @@ export function EqScreen({
   const freqs = EQ_FREQUENCIES[eq.activeBandCount];
   const bandsL = eq.bandsL[eq.activeBandCount] ?? new Array(eq.activeBandCount).fill(0);
   const bandsR = eq.bandsR[eq.activeBandCount] ?? new Array(eq.activeBandCount).fill(0);
-  const draggingBandRef = useRef<string | null>(null);
+  const draggingBandRef = useRef<{
+    key: string;
+    rectTop: number;
+    usable: number;
+    capEl: HTMLDivElement | null;
+    fillEl: HTMLDivElement | null;
+    lastVal: number;
+    pendingVal: number | null;
+    rafId: number | null;
+  } | null>(null);
   const lightsActive = eqLightsOn && eqLightsMode !== 'OFF' && eq.enabled && hasLiveAudio;
   const subBeat = meters.beatPulse ?? 0;
   const chMeterNorm = Math.max(0, Math.min(1, (meters.rmsDb + 60) / 60));
@@ -228,24 +237,72 @@ export function EqScreen({
                           onPointerDown={(e) => {
                             if (locked || !eq.enabled) return;
                             e.preventDefault();
-                            draggingBandRef.current = bandKey;
-                            try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            const frac = 1 - Math.max(0, Math.min(1, (e.clientY - (rect.top + 6)) / Math.max(1, rect.height - 12)));
-                            const next = Math.round((frac * 30 - 15) * 2) / 2;
+                            const el = e.currentTarget;
+                            try { el.setPointerCapture?.(e.pointerId); } catch {}
+                            const rect = el.getBoundingClientRect();
+                            const capEl = el.querySelector<HTMLDivElement>('[data-eq-cap]');
+                            const fillEl = el.querySelector<HTMLDivElement>('[data-eq-fill]');
+                            const usable = Math.max(1, rect.height - 12);
+                            draggingBandRef.current = {
+                              key: bandKey,
+                              rectTop: rect.top + 6,
+                              usable,
+                              capEl,
+                              fillEl,
+                              lastVal: val,
+                              pendingVal: null,
+                              rafId: null,
+                            };
+                            const frac = 1 - Math.max(0, Math.min(1, (e.clientY - (rect.top + 6)) / usable));
+                            const next = frac <= 0.006 ? -15 : frac >= 0.994 ? 15 : Math.round((frac * 30 - 15) * 10) / 10;
+                            if (capEl) capEl.style.top = `calc(${((1 - frac) * 86 + 7).toFixed(2)}%)`;
+                            if (fillEl) {
+                              fillEl.style.top = next >= 0 ? `${((1 - frac) * 100).toFixed(2)}%` : '50%';
+                              fillEl.style.bottom = next >= 0 ? '50%' : `${(frac * 100).toFixed(2)}%`;
+                            }
+                            draggingBandRef.current.lastVal = next;
                             onSetBand(ch, i, Math.max(-15, Math.min(15, next)));
                           }}
                           onPointerMove={(e) => {
-                            if (locked || !eq.enabled || draggingBandRef.current !== bandKey) return;
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            const frac = 1 - Math.max(0, Math.min(1, (e.clientY - (rect.top + 6)) / Math.max(1, rect.height - 12)));
-                            const next = Math.round((frac * 30 - 15) * 2) / 2;
-                            onSetBand(ch, i, Math.max(-15, Math.min(15, next)));
+                            const st = draggingBandRef.current;
+                            if (locked || !eq.enabled || !st || st.key !== bandKey) return;
+                            const frac = 1 - Math.max(0, Math.min(1, (e.clientY - st.rectTop) / st.usable));
+                            // Instant visual glide glued to finger
+                            if (st.capEl) st.capEl.style.top = `calc(${((1 - frac) * 86 + 7).toFixed(2)}%)`;
+                            const next = frac <= 0.006 ? -15 : frac >= 0.994 ? 15 : Math.round((frac * 30 - 15) * 10) / 10;
+                            if (st.fillEl) {
+                              st.fillEl.style.top = next >= 0 ? `${((1 - frac) * 100).toFixed(2)}%` : '50%';
+                              st.fillEl.style.bottom = next >= 0 ? '50%' : `${(frac * 100).toFixed(2)}%`;
+                            }
+                            const clamped = Math.max(-15, Math.min(15, next));
+                            if (Math.abs(clamped - st.lastVal) < 0.05) return;
+                            st.pendingVal = clamped;
+                            if (st.rafId === null) {
+                              st.rafId = requestAnimationFrame(() => {
+                                const cur = draggingBandRef.current;
+                                if (!cur || cur.key !== bandKey) return;
+                                cur.rafId = null;
+                                if (cur.pendingVal !== null && Math.abs(cur.pendingVal - cur.lastVal) >= 0.05) {
+                                  const v = cur.pendingVal;
+                                  cur.lastVal = v;
+                                  cur.pendingVal = null;
+                                  onSetBand(ch, i, v);
+                                }
+                              });
+                            }
                           }}
                           onPointerUp={() => {
+                            const st = draggingBandRef.current;
+                            if (!st) return;
+                            if (st.rafId !== null) cancelAnimationFrame(st.rafId);
+                            if (st.pendingVal !== null && Math.abs(st.pendingVal - st.lastVal) >= 0.05) {
+                              onSetBand(ch, i, st.pendingVal);
+                            }
                             draggingBandRef.current = null;
                           }}
                           onPointerCancel={() => {
+                            const st = draggingBandRef.current;
+                            if (st?.rafId != null) cancelAnimationFrame(st.rafId);
                             draggingBandRef.current = null;
                           }}
                           onDoubleClick={() => !locked && eq.enabled && onSetBand(ch, i, 0)}
@@ -282,6 +339,7 @@ export function EqScreen({
                           <div className="absolute left-1 right-1 top-1/2 h-[1px] bg-slate-600/40 pointer-events-none" />
                           {/* Colored fill bar from center */}
                           <div
+                            data-eq-fill=""
                             className="absolute w-[3px] rounded-full pointer-events-none"
                             style={{
                               backgroundColor: barHex,
@@ -293,7 +351,8 @@ export function EqScreen({
                           />
                           {/* Visual metallic cap with live beat glow */}
                           <div
-                            className="pointer-events-none absolute w-[22px] h-[11px] rounded-[2px] border border-[#0b1016]"
+                            data-eq-cap=""
+                            className="pointer-events-none absolute w-[22px] h-[11px] rounded-[2px] border border-[#0b1016] will-change-[top]"
                             style={{
                               top: `calc(${(1 - norm) * 86 + 7}%)`,
                               transform: 'translateY(-50%)',

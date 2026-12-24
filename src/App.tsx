@@ -238,14 +238,39 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Persist state to localStorage
+  // Persist state to localStorage (debounced so live fader/EQ drags never stutter)
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota errors
-    }
+    const t = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(latestStateRef.current));
+      } catch {
+        // Ignore quota errors
+      }
+    }, 400);
+    return () => window.clearTimeout(t);
   }, [state]);
+
+  useEffect(() => {
+    const flush = () => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(latestStateRef.current));
+      } catch {
+        // Ignore quota errors
+      }
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      flush();
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
 
   // Check URL hash for shared preset code on mount
   useEffect(() => {

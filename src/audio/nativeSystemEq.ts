@@ -377,7 +377,7 @@ export async function getNativeAudioLevels(): Promise<NativeAudioLevels | null> 
   }
 }
 
-// Trailing 55ms throttle prevents flooding Capacitor IPC during fast slider drags
+// Trailing 35ms throttle keeps Android slider response fluid without flooding Capacitor IPC
 // while guaranteeing the final value always arrives immediately.
 let syncTimer: number | null = null;
 let lastSyncTs = 0;
@@ -406,7 +406,7 @@ export function syncNativeSystemEqSettings(
   if (!plugin) return;
   pendingPayload = buildNativeSystemEqPayload(dspOn, superDspOn, profile, antiClipOn, latencyMode);
   const elapsed = Date.now() - lastSyncTs;
-  if (immediate || elapsed >= 55) {
+  if (immediate || elapsed >= 35) {
     if (syncTimer !== null) {
       window.clearTimeout(syncTimer);
       syncTimer = null;
@@ -418,7 +418,7 @@ export function syncNativeSystemEqSettings(
     syncTimer = window.setTimeout(() => {
       syncTimer = null;
       flushNativePayload();
-    }, Math.max(10, 55 - elapsed));
+    }, Math.max(8, 35 - elapsed));
   }
 }
 

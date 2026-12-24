@@ -622,7 +622,7 @@ class DspEngine {
     }
 
     const now = this.ctx.currentTime;
-    const tau = 0.015;
+    const tau = 0.025;
 
     // Crossfade smoothly between dry bypass and full DSP chain
     this.bypassDryGain.gain.setTargetAtTime(dspOn ? 0 : 1, now, tau);
@@ -631,7 +631,7 @@ class DspEngine {
     // Preamp + input boost (0% true mute at -36 dB up to 300% at +9.54 dB)
     const preampDb = clampFinite(profile.mix.preampDb, -36, 9.54, 0);
     const preampLin = preampDb <= -35.5 ? 0 : dbToLinear(preampDb);
-    this.preampNode.gain.setTargetAtTime(preampLin, now, preampLin === 0 ? 0.004 : tau);
+    this.preampNode.gain.setTargetAtTime(preampLin, now, preampLin === 0 ? 0.008 : tau);
 
     const trimDb = calculateAntiClipTrimDb(profile, antiClipOn);
     this.antiClipNode.gain.setTargetAtTime(dbToLinear(trimDb), now, tau);
@@ -841,8 +841,8 @@ class DspEngine {
     const rMuted = profile.spa.rVolDb <= -24 || profile.eq.rVolDb <= -24;
     const lGain = lMuted ? 0 : dbToLinear(clampFinite(profile.spa.lVolDb + profile.eq.lVolDb, -36, 12, 0));
     const rGain = rMuted ? 0 : dbToLinear(clampFinite(profile.spa.rVolDb + profile.eq.rVolDb, -36, 12, 0));
-    this.gainLNode?.gain.setTargetAtTime(lGain, now, lMuted ? 0.004 : tau);
-    this.gainRNode?.gain.setTargetAtTime(rGain, now, rMuted ? 0.004 : tau);
+    this.gainLNode?.gain.setTargetAtTime(lGain, now, lMuted ? 0.008 : tau);
+    this.gainRNode?.gain.setTargetAtTime(rGain, now, rMuted ? 0.008 : tau);
 
     // Dynamics: real 3-band Multiband Compressor (dynamic crossovers + per-band makeup gain) + brickwall limiter
     const { dyn } = profile;
@@ -894,7 +894,7 @@ class DspEngine {
     const gainAll = dbToLinear(clampFinite(dyn.gainAllDb, -12, 12, 0));
     const muted = mainNorm <= 0.005 || masterScale <= 0.005 || preampLin === 0;
     const safeOut = muted ? 0 : clampFinite(masterScale * mainNorm * gainAll, 0, 3.0, 1.0);
-    this.masterGainNode?.gain.setTargetAtTime(safeOut, now, muted ? 0.004 : tau);
+    this.masterGainNode?.gain.setTargetAtTime(safeOut, now, muted ? 0.008 : tau);
   }
 
   // ===== Track Player & Demo Synth =====

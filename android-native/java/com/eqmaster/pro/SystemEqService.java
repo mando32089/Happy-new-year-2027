@@ -21,7 +21,9 @@ import android.media.audiofx.LoudnessEnhancer;
 import android.media.audiofx.Virtualizer;
 import android.media.audiofx.Visualizer;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -113,6 +115,9 @@ public class SystemEqService extends Service {
     private boolean receiverRegistered = false;
     private Visualizer visualizer = null;
 
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static Runnable pendingPersistRunnable = null;
+
     private static final class SessionEffects {
         final int sessionId;
         DynamicsProcessing dp;
@@ -122,6 +127,18 @@ public class SystemEqService extends Service {
         LoudnessEnhancer loud;
         boolean dpControlLost = false;
         boolean eqControlLost = false;
+
+        // Per-session dirty tracking to avoid resetting DSP stages during smooth fader drags
+        boolean appliedInit = false;
+        boolean lastOn = false;
+        boolean lastMuted = false;
+        float lastPreGainDb = Float.NaN;
+        float[] lastBands = new float[10];
+        int lastBass = -1;
+        int lastVirt = -1;
+        int lastLoud = -1;
+        int lastMbcHash = 0;
+        int lastLimHash = 0;
 
         SessionEffects(int sessionId) {
             this.sessionId = sessionId;
@@ -260,6 +277,7 @@ public class SystemEqService extends Service {
             float newGateRatio,
             float newFrameDurationMs
     ) {
+        boolean enabledChanged = (dspEnabled != enabled);
         dspEnabled = enabled;
         if (newBands10 != null && newBands10.length == 10) {
             float[] copy = new float[10];
@@ -319,7 +337,7 @@ public class SystemEqService extends Service {
         frameDurationMs = clampFloat(newFrameDurationMs, 5f, 40f);
 
         if (ctx != null) {
-            persistState(ctx.getApplicationContext());
+            schedulePersistState(ctx.getApplicationContext());
         }
 
         synchronized (LOCK) {
@@ -328,7 +346,7 @@ public class SystemEqService extends Service {
             }
         }
         SystemEqService svc = instance;
-        if (svc != null && running) {
+        if (svc != null && running && enabledChanged) {
             svc.refreshNotification();
         }
     }
@@ -355,6 +373,7 @@ public class SystemEqService extends Service {
                         fx.eq = new Equalizer(1000, sid);
                     } catch (Throwable ignored) {}
                 }
+                fx.appliedInit = false;
                 applyToSession(fx);
             }
         }
@@ -363,6 +382,21 @@ public class SystemEqService extends Service {
             svc.ensureVisualizer();
             svc.refreshNotification();
         }
+    }
+
+    private static void schedulePersistState(final Context appCtx) {
+        if (appCtx == null) return;
+        if (pendingPersistRunnable != null) {
+            MAIN_HANDLER.removeCallbacks(pendingPersistRunnable);
+        }
+        pendingPersistRunnable = new Runnable() {
+            @Override
+            public void run() {
+                pendingPersistRunnable = null;
+                persistState(appCtx);
+            }
+        };
+        MAIN_HANDLER.postDelayed(pendingPersistRunnable, 450L);
     }
 
     private static void persistState(Context ctx) {
@@ -506,6 +540,11 @@ public class SystemEqService extends Service {
 
     @Override
     public void onDestroy() {
+        if (pendingPersistRunnable != null) {
+            MAIN_HANDLER.removeCallbacks(pendingPersistRunnable);
+            pendingPersistRunnable = null;
+        }
+        persistState(getApplicationContext());
         releaseVisualizer();
         shutdownEffects();
         unregisterSessionReceiver();
@@ -827,59 +866,116 @@ public class SystemEqService extends Service {
         }
     }
 
+    private static int computeMbcHash(boolean active) {
+        int h = active ? 1 : 0;
+        h = 31 * h + (mbcEnabled ? 1 : 0);
+        h = 31 * h + (gateEnabled ? 1 : 0);
+        h = 31 * h + Float.floatToIntBits(mbcLowMidHz);
+        h = 31 * h + Float.floatToIntBits(mbcMidHighHz);
+        h = 31 * h + Float.floatToIntBits(gateThreshDb);
+        h = 31 * h + Float.floatToIntBits(gateRatio);
+        for (int i = 0; i < 3; i++) {
+            h = 31 * h + Float.floatToIntBits(mbcThresh[i]);
+            h = 31 * h + Float.floatToIntBits(mbcRatio[i]);
+            h = 31 * h + Float.floatToIntBits(mbcGain[i]);
+            h = 31 * h + Float.floatToIntBits(mbcAttack[i]);
+            h = 31 * h + Float.floatToIntBits(mbcRelease[i]);
+        }
+        return h;
+    }
+
+    private static int computeLimHash(boolean muted) {
+        int h = muted ? 1 : 0;
+        h = 31 * h + (limiterEnabled ? 1 : 0);
+        h = 31 * h + Float.floatToIntBits(limiterThresholdDb);
+        h = 31 * h + Float.floatToIntBits(limiterReleaseMs);
+        return h;
+    }
+
     private static void applyToSession(SessionEffects fx) {
         boolean on = dspEnabled;
         boolean muted = on && preGainDb <= -60f;
         float[] currentBands = bands10Db;
+        boolean first = !fx.appliedInit;
+        boolean stateChanged = first || fx.lastOn != on || fx.lastMuted != muted;
+        float targetPreGain = on ? (muted ? -96f : preGainDb) : 0f;
+        boolean preGainChanged = first || Float.isNaN(fx.lastPreGainDb) || Math.abs(fx.lastPreGainDb - targetPreGain) >= 0.02f;
+
+        boolean bandsChanged = first || stateChanged;
+        if (!bandsChanged) {
+            for (int i = 0; i < 10; i++) {
+                if (Math.abs(fx.lastBands[i] - currentBands[i]) >= 0.05f) {
+                    bandsChanged = true;
+                    break;
+                }
+            }
+        }
+
+        boolean anyDynActive = on && !muted && (mbcEnabled || gateEnabled);
+        int mbcHash = computeMbcHash(anyDynActive);
+        boolean mbcChanged = first || stateChanged || fx.lastMbcHash != mbcHash;
+
+        int limHash = computeLimHash(muted);
+        boolean limChanged = first || stateChanged || fx.lastLimHash != limHash;
 
         if (Build.VERSION.SDK_INT >= 28 && fx.dp != null && !fx.dpControlLost) {
             try {
-                fx.dp.setInputGainAllChannelsTo(on ? (muted ? -96f : preGainDb) : 0f);
-
-                DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, on, 10);
-                for (int i = 0; i < 10; i++) {
-                    float bandGain = !on ? 0f : muted ? -15f : currentBands[i];
-                    preEq.setBand(i, new DynamicsProcessing.EqBand(on, EQ_CUTOFF_HZ[i], bandGain));
+                if (preGainChanged || stateChanged) {
+                    fx.dp.setInputGainAllChannelsTo(targetPreGain);
                 }
-                fx.dp.setPreEqAllChannelsTo(preEq);
 
-                float[] mbcCutoffs = {mbcLowMidHz, mbcMidHighHz, 20000f};
-                boolean anyDynActive = on && !muted && (mbcEnabled || gateEnabled);
-                DynamicsProcessing.Mbc mbc = new DynamicsProcessing.Mbc(true, anyDynActive, 3);
-                for (int i = 0; i < 3; i++) {
-                    float ratio = mbcEnabled ? mbcRatio[i] : 1.0f;
-                    float thresh = mbcEnabled ? mbcThresh[i] : 0f;
-                    float gain = mbcEnabled ? mbcGain[i] : 0f;
-                    float ngThresh = gateEnabled ? gateThreshDb : -90f;
-                    float expanderRatio = gateEnabled ? gateRatio : 1.0f;
-                    mbc.setBand(i, new DynamicsProcessing.MbcBand(
-                            anyDynActive,
-                            mbcCutoffs[i],
-                            mbcAttack[i],
-                            mbcRelease[i],
-                            ratio,
-                            thresh,
-                            6f,
-                            ngThresh,
-                            expanderRatio,
-                            0f,
-                            gain
-                    ));
+                if (bandsChanged) {
+                    DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, on, 10);
+                    for (int i = 0; i < 10; i++) {
+                        float bandGain = !on ? 0f : muted ? -15f : currentBands[i];
+                        preEq.setBand(i, new DynamicsProcessing.EqBand(on, EQ_CUTOFF_HZ[i], bandGain));
+                    }
+                    fx.dp.setPreEqAllChannelsTo(preEq);
                 }
-                fx.dp.setMbcAllChannelsTo(mbc);
 
-                DynamicsProcessing.Limiter limiter = new DynamicsProcessing.Limiter(
-                        true,
-                        on && (muted || limiterEnabled),
-                        0,
-                        1.0f,
-                        limiterReleaseMs,
-                        10.0f,
-                        muted ? -60f : limiterThresholdDb,
-                        muted ? -60f : 0f
-                );
-                fx.dp.setLimiterAllChannelsTo(limiter);
-                fx.dp.setEnabled(on);
+                if (mbcChanged) {
+                    float[] mbcCutoffs = {mbcLowMidHz, mbcMidHighHz, 20000f};
+                    DynamicsProcessing.Mbc mbc = new DynamicsProcessing.Mbc(true, anyDynActive, 3);
+                    for (int i = 0; i < 3; i++) {
+                        float ratio = mbcEnabled ? mbcRatio[i] : 1.0f;
+                        float thresh = mbcEnabled ? mbcThresh[i] : 0f;
+                        float gain = mbcEnabled ? mbcGain[i] : 0f;
+                        float ngThresh = gateEnabled ? gateThreshDb : -90f;
+                        float expanderRatio = gateEnabled ? gateRatio : 1.0f;
+                        mbc.setBand(i, new DynamicsProcessing.MbcBand(
+                                anyDynActive,
+                                mbcCutoffs[i],
+                                mbcAttack[i],
+                                mbcRelease[i],
+                                ratio,
+                                thresh,
+                                6f,
+                                ngThresh,
+                                expanderRatio,
+                                0f,
+                                gain
+                        ));
+                    }
+                    fx.dp.setMbcAllChannelsTo(mbc);
+                }
+
+                if (limChanged) {
+                    DynamicsProcessing.Limiter limiter = new DynamicsProcessing.Limiter(
+                            true,
+                            on && (muted || limiterEnabled),
+                            0,
+                            1.0f,
+                            limiterReleaseMs,
+                            10.0f,
+                            muted ? -60f : limiterThresholdDb,
+                            muted ? -60f : 0f
+                    );
+                    fx.dp.setLimiterAllChannelsTo(limiter);
+                }
+
+                if (first || fx.lastOn != on) {
+                    fx.dp.setEnabled(on);
+                }
                 hasControl = fx.dp.hasControl();
             } catch (Throwable t) {
                 Log.w(TAG, "Failed applying DynamicsProcessing on session " + fx.sessionId + ": " + t.getMessage());
@@ -888,51 +984,78 @@ public class SystemEqService extends Service {
 
         if (fx.eq != null && !fx.eqControlLost) {
             try {
-                short numBands = fx.eq.getNumberOfBands();
-                short[] range = fx.eq.getBandLevelRange();
-                short minMb = range != null && range.length >= 2 ? range[0] : -1500;
-                short maxMb = range != null && range.length >= 2 ? range[1] : 1500;
-                for (short b = 0; b < numBands; b++) {
-                    if (muted) {
-                        fx.eq.setBandLevel(b, minMb);
-                    } else {
-                        float centerHz = fx.eq.getCenterFreq(b) / 1000f;
-                        float targetDb = on ? sampleEqAtFreq(currentBands, centerHz) : 0f;
-                        int targetMb = Math.round(targetDb * 100f);
-                        short clamped = (short) clampInt(targetMb, minMb, maxMb);
-                        fx.eq.setBandLevel(b, clamped);
+                if (bandsChanged) {
+                    short numBands = fx.eq.getNumberOfBands();
+                    short[] range = fx.eq.getBandLevelRange();
+                    short minMb = range != null && range.length >= 2 ? range[0] : -1500;
+                    short maxMb = range != null && range.length >= 2 ? range[1] : 1500;
+                    for (short b = 0; b < numBands; b++) {
+                        if (muted) {
+                            fx.eq.setBandLevel(b, minMb);
+                        } else {
+                            float centerHz = fx.eq.getCenterFreq(b) / 1000f;
+                            float targetDb = on ? sampleEqAtFreq(currentBands, centerHz) : 0f;
+                            int targetMb = Math.round(targetDb * 100f);
+                            short clamped = (short) clampInt(targetMb, minMb, maxMb);
+                            fx.eq.setBandLevel(b, clamped);
+                        }
                     }
                 }
-                fx.eq.setEnabled(on);
+                if (first || fx.lastOn != on) {
+                    fx.eq.setEnabled(on);
+                }
             } catch (Throwable t) {
                 Log.w(TAG, "Failed applying Equalizer on session " + fx.sessionId + ": " + t.getMessage());
             }
         }
 
-        if (fx.bass != null) {
+        int targetBass = (on && !muted) ? bassStrength : 0;
+        if (fx.bass != null && (first || fx.lastBass != targetBass)) {
             try {
                 if (fx.bass.getStrengthSupported()) {
-                    fx.bass.setStrength((short) (on && !muted ? bassStrength : 0));
+                    fx.bass.setStrength((short) targetBass);
                 }
-                fx.bass.setEnabled(on && !muted && bassStrength > 0);
+                boolean bassEn = targetBass > 0;
+                if (first || (fx.lastBass > 0) != bassEn) {
+                    fx.bass.setEnabled(bassEn);
+                }
             } catch (Throwable ignored) {}
         }
 
-        if (fx.virt != null) {
+        int targetVirt = (on && !muted) ? virtualizerStrength : 0;
+        if (fx.virt != null && (first || fx.lastVirt != targetVirt)) {
             try {
                 if (fx.virt.getStrengthSupported()) {
-                    fx.virt.setStrength((short) (on && !muted ? virtualizerStrength : 0));
+                    fx.virt.setStrength((short) targetVirt);
                 }
-                fx.virt.setEnabled(on && !muted && virtualizerStrength > 0);
+                boolean virtEn = targetVirt > 0;
+                if (first || (fx.lastVirt > 0) != virtEn) {
+                    fx.virt.setEnabled(virtEn);
+                }
             } catch (Throwable ignored) {}
         }
 
-        if (fx.loud != null) {
+        int targetLoud = (on && !muted) ? loudnessMb : 0;
+        if (fx.loud != null && (first || fx.lastLoud != targetLoud)) {
             try {
-                fx.loud.setTargetGain(on && !muted ? loudnessMb : 0);
-                fx.loud.setEnabled(on && !muted && loudnessMb > 0);
+                fx.loud.setTargetGain(targetLoud);
+                boolean loudEn = targetLoud > 0;
+                if (first || (fx.lastLoud > 0) != loudEn) {
+                    fx.loud.setEnabled(loudEn);
+                }
             } catch (Throwable ignored) {}
         }
+
+        fx.appliedInit = true;
+        fx.lastOn = on;
+        fx.lastMuted = muted;
+        fx.lastPreGainDb = targetPreGain;
+        System.arraycopy(currentBands, 0, fx.lastBands, 0, 10);
+        fx.lastBass = targetBass;
+        fx.lastVirt = targetVirt;
+        fx.lastLoud = targetLoud;
+        fx.lastMbcHash = mbcHash;
+        fx.lastLimHash = limHash;
     }
 
     private static float sampleEqAtFreq(float[] bands, float freqHz) {

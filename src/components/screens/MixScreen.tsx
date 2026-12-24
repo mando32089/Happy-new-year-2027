@@ -476,7 +476,7 @@ export function MixScreen({
       getValue: () => mix.master,
       onChange: (v) => onUpdateMix({ master: v }),
       onSetClick: onToggleDsp,
-      format: (v) => `x${v.toFixed(1)}`,
+      format: (v) => `x${v.toFixed(2)}`,
       active: dspOn,
       isMaster: true,
       pinnedEnd: true,

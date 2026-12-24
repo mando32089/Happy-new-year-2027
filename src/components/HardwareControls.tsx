@@ -73,7 +73,7 @@ interface RotaryKnobProps {
   logScale?: boolean;
 }
 
-export function RotaryKnob({
+export const RotaryKnob = React.memo(function RotaryKnob({
   value,
   min,
   max,
@@ -90,7 +90,16 @@ export function RotaryKnob({
 }: RotaryKnobProps) {
   const isShort = useShortViewport();
   const effectiveSize = isShort && shortSize !== undefined ? shortSize : size;
-  const dragRef = useRef<{ startY: number; startNorm: number } | null>(null);
+  const dragRef = useRef<{
+    startY: number;
+    startNorm: number;
+    lastVal: number;
+    pendingVal: number | null;
+    rafId: number | null;
+  } | null>(null);
+  const capRef = useRef<HTMLDivElement | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   const toNorm = useCallback(
     (v: number) => {
@@ -104,19 +113,32 @@ export function RotaryKnob({
   );
 
   const fromNorm = useCallback(
-    (n: number) => {
+    (n: number, snapToStep: boolean) => {
       const cn = clampFinite(n, 0, 1, 0);
+      if (cn <= 0.002) return min;
+      if (cn >= 0.998) return max;
       let raw: number;
       if (logScale && min > 0 && max > min) {
         raw = min * Math.pow(max / min, cn);
       } else {
         raw = min + cn * (max - min);
       }
-      const snapped = step > 0 ? Math.round(raw / step) * step : raw;
-      return clampFinite(Math.round(snapped * 1000) / 1000, min, max, min);
+      if (snapToStep && step > 0) {
+        const snapped = Math.round(raw / step) * step;
+        return clampFinite(Math.round(snapped * 1000) / 1000, min, max, min);
+      }
+      return clampFinite(Math.round(raw * 100) / 100, min, max, min);
     },
     [min, max, step, logScale],
   );
+
+  useEffect(() => {
+    return () => {
+      if (dragRef.current?.rafId != null) {
+        cancelAnimationFrame(dragRef.current.rafId);
+      }
+    };
+  }, []);
 
   const norm = toNorm(value);
   const startDeg = -135;
@@ -140,21 +162,56 @@ export function RotaryKnob({
     return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${large} ${sweep} ${x1.toFixed(2)} ${y1.toFixed(2)}`;
   };
 
+  const emitSmooth = (nextVal: number) => {
+    const st = dragRef.current;
+    if (!st) return;
+    if (Math.abs(nextVal - st.lastVal) < 1e-4) return;
+    st.pendingVal = nextVal;
+    if (st.rafId === null) {
+      st.rafId = requestAnimationFrame(() => {
+        const cur = dragRef.current;
+        if (!cur) return;
+        cur.rafId = null;
+        if (cur.pendingVal !== null && Math.abs(cur.pendingVal - cur.lastVal) >= 1e-4) {
+          const val = cur.pendingVal;
+          cur.lastVal = val;
+          cur.pendingVal = null;
+          onChangeRef.current(val);
+        }
+      });
+    }
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (disabled) return;
     e.preventDefault();
     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
-    dragRef.current = { startY: e.clientY, startNorm: norm };
+    dragRef.current = { startY: e.clientY, startNorm: norm, lastVal: value, pendingVal: null, rafId: null };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current || disabled) return;
-    const dy = dragRef.current.startY - e.clientY;
-    const nextNorm = clampFinite(dragRef.current.startNorm + dy / 140, 0, 1, norm);
-    onChange(fromNorm(nextNorm));
+    const st = dragRef.current;
+    if (!st || disabled) return;
+    const dy = st.startY - e.clientY;
+    const nextNorm = clampFinite(st.startNorm + dy / 150, 0, 1, norm);
+    // Instant GPU-composited cap rotation glued to finger
+    if (capRef.current) {
+      const deg = startDeg + nextNorm * (endDeg - startDeg);
+      capRef.current.style.transform = `rotate(${deg.toFixed(2)}deg) translateZ(0)`;
+    }
+    emitSmooth(fromNorm(nextNorm, false));
   };
 
   const handlePointerUp = () => {
+    const st = dragRef.current;
+    if (!st) return;
+    if (st.rafId !== null) {
+      cancelAnimationFrame(st.rafId);
+      st.rafId = null;
+    }
+    if (st.pendingVal !== null && Math.abs(st.pendingVal - st.lastVal) >= 1e-4) {
+      onChangeRef.current(st.pendingVal);
+    }
     dragRef.current = null;
   };
 
@@ -163,10 +220,10 @@ export function RotaryKnob({
     const delta = e.shiftKey ? 0.08 : 0.025;
     if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
       e.preventDefault();
-      onChange(fromNorm(norm + delta));
+      onChange(fromNorm(norm + delta, true));
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      onChange(fromNorm(norm - delta));
+      onChange(fromNorm(norm - delta, true));
     } else if (e.key === 'Home' && defaultValue !== undefined) {
       e.preventDefault();
       onChange(defaultValue);
@@ -176,7 +233,7 @@ export function RotaryKnob({
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (disabled) return;
     const delta = e.deltaY < 0 ? 0.03 : -0.03;
-    onChange(fromNorm(norm + delta));
+    onChange(fromNorm(norm + delta, false));
   };
 
   const handleDoubleClick = () => {
@@ -234,7 +291,8 @@ export function RotaryKnob({
 
       {/* Brushed metallic knob cap */}
       <div
-        className="absolute rounded-full pointer-events-none"
+        ref={capRef}
+        className="absolute rounded-full pointer-events-none will-change-transform"
         style={{
           width: effectiveSize * 0.72,
           height: effectiveSize * 0.72,
@@ -243,7 +301,7 @@ export function RotaryKnob({
           border: '1px solid #0b0e13',
           boxShadow:
             '0 4px 10px rgba(0,0,0,0.72), inset 0 2px 3px rgba(255,255,255,0.28), inset 0 -2px 4px rgba(0,0,0,0.55)',
-          transform: `rotate(${angleDeg}deg)`,
+          transform: `rotate(${angleDeg}deg) translateZ(0)`,
         }}
       >
         <div
@@ -259,7 +317,7 @@ export function RotaryKnob({
       </div>
     </div>
   );
-}
+});
 
 interface VerticalFaderProps {
   value: number;
@@ -277,7 +335,7 @@ interface VerticalFaderProps {
   showCenterTick?: boolean;
 }
 
-export function VerticalFader({
+export const VerticalFader = React.memo(function VerticalFader({
   value,
   min,
   max,
@@ -293,40 +351,100 @@ export function VerticalFader({
   showCenterTick = true,
 }: VerticalFaderProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const dragging = useRef(false);
+  const capRef = useRef<HTMLDivElement | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const dragRef = useRef<{
+    active: boolean;
+    rectTop: number;
+    usable: number;
+    lastVal: number;
+    pendingVal: number | null;
+    rafId: number | null;
+  }>({ active: false, rectTop: 0, usable: 1, lastVal: value, pendingVal: null, rafId: null });
 
   const norm = clampFinite((value - min) / Math.max(1e-9, max - min), 0, 1, 0.5);
 
+  useEffect(() => {
+    return () => {
+      if (dragRef.current.rafId !== null) {
+        cancelAnimationFrame(dragRef.current.rafId);
+        dragRef.current.rafId = null;
+      }
+    };
+  }, []);
+
   const updateFromClientY = useCallback(
     (clientY: number) => {
-      const el = trackRef.current;
-      if (!el || disabled) return;
-      const rect = el.getBoundingClientRect();
-      const pad = 12;
-      const usable = Math.max(1, rect.height - pad * 2);
-      const frac = 1 - clampFinite((clientY - (rect.top + pad)) / usable, 0, 1, 0.5);
-      const raw = min + frac * (max - min);
-      const snapped = step > 0 ? Math.round(raw / step) * step : raw;
-      onChange(clampFinite(Math.round(snapped * 100) / 100, min, max, min));
+      const st = dragRef.current;
+      if (!st.active || disabled) return;
+      const frac = 1 - clampFinite((clientY - st.rectTop) / st.usable, 0, 1, 0.5);
+      // Instant zero-lag visual cap move glued directly to finger
+      if (capRef.current) {
+        capRef.current.style.top = `calc(${((1 - frac) * 100).toFixed(2)}% * 0.88 + 6%)`;
+      }
+      let nextVal: number;
+      if (frac <= 0.004) {
+        nextVal = min;
+      } else if (frac >= 0.996) {
+        nextVal = max;
+      } else {
+        const raw = min + frac * (max - min);
+        nextVal = clampFinite(Math.round(raw * 100) / 100, min, max, min);
+      }
+      if (Math.abs(nextVal - st.lastVal) < 1e-4) return;
+      st.pendingVal = nextVal;
+      if (st.rafId === null) {
+        st.rafId = requestAnimationFrame(() => {
+          const cur = dragRef.current;
+          cur.rafId = null;
+          if (cur.pendingVal !== null && Math.abs(cur.pendingVal - cur.lastVal) >= 1e-4) {
+            const v = cur.pendingVal;
+            cur.lastVal = v;
+            cur.pendingVal = null;
+            onChangeRef.current(v);
+          }
+        });
+      }
     },
-    [min, max, step, disabled, onChange],
+    [min, max, disabled],
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (disabled) return;
     e.preventDefault();
-    dragging.current = true;
+    const el = trackRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pad = 12;
+    dragRef.current.active = true;
+    dragRef.current.rectTop = rect.top + pad;
+    dragRef.current.usable = Math.max(1, rect.height - pad * 2);
+    dragRef.current.lastVal = value;
+    dragRef.current.pendingVal = null;
     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
     updateFromClientY(e.clientY);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragging.current || disabled) return;
+    if (!dragRef.current.active || disabled) return;
     updateFromClientY(e.clientY);
   };
 
   const handlePointerUp = () => {
-    dragging.current = false;
+    const st = dragRef.current;
+    if (!st.active) return;
+    if (st.rafId !== null) {
+      cancelAnimationFrame(st.rafId);
+      st.rafId = null;
+    }
+    if (st.pendingVal !== null && Math.abs(st.pendingVal - st.lastVal) >= 1e-4) {
+      st.lastVal = st.pendingVal;
+      const v = st.pendingVal;
+      st.pendingVal = null;
+      onChangeRef.current(v);
+    }
+    st.active = false;
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -421,7 +539,8 @@ export function VerticalFader({
 
         {/* Metallic fader cap */}
         <div
-          className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-[28px] h-[22px] rounded-[3px] border border-[#0c1118] pointer-events-none"
+          ref={capRef}
+          className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-[28px] h-[22px] rounded-[3px] border border-[#0c1118] pointer-events-none will-change-[top]"
           style={{
             top: `calc(${(1 - norm) * 100}% * 0.88 + 6%)`,
             background: capGradient,
@@ -431,7 +550,7 @@ export function VerticalFader({
       </div>
     </div>
   );
-}
+});
 
 /** Authentic warm-beige backlit analog VU meter with smooth needle ballistics. */
 export function AnalogVuMeter({
