@@ -370,7 +370,9 @@ public class SystemEqService extends Service {
             JSONObject obj = new JSONObject();
             obj.put("enabled", dspEnabled);
             JSONArray bArr = new JSONArray();
-            for (float v : bands10Db) bArr.put(v);
+            for (float v : bands10Db) {
+                bArr.put((!Float.isNaN(v) && !Float.isInfinite(v)) ? (double) v : 0.0);
+            }
             obj.put("bands10Db", bArr);
             obj.put("preGainDb", preGainDb);
             obj.put("bassStrength", bassStrength);
@@ -440,7 +442,14 @@ public class SystemEqService extends Service {
 
     private static JSONArray toJsonArray(float[] arr) {
         JSONArray ja = new JSONArray();
-        for (float v : arr) ja.put(v);
+        for (float v : arr) {
+            double safeVal = (!Float.isNaN(v) && !Float.isInfinite(v)) ? (double) v : 0.0;
+            try {
+                ja.put(safeVal);
+            } catch (Exception ignored) {
+                ja.put(0);
+            }
+        }
         return ja;
     }
 

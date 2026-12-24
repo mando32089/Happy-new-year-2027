@@ -69,7 +69,12 @@ public class SystemEqPlugin extends Plugin {
         ret.put("beat", SystemEqService.getLiveBeat());
         JSArray spec = new JSArray();
         for (float v : SystemEqService.getLiveSpectrum10()) {
-            spec.put(v);
+            double safeVal = (!Float.isNaN(v) && !Float.isInfinite(v)) ? (double) v : 0.0;
+            try {
+                spec.put(safeVal);
+            } catch (Exception ignored) {
+                spec.put(0);
+            }
         }
         ret.put("spectrum10", spec);
         call.resolve(ret);
