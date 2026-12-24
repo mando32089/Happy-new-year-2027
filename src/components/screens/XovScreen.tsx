@@ -47,13 +47,13 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
   ];
 
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0">
+    <div className="flex flex-col h-full min-h-full gap-2 p-2 short:gap-1.5 short:p-1.5">
       {/* Crossover Graph */}
-      <div className="hw-panel-deep rounded-xl flex-1 min-h-[180px] p-2 relative flex flex-col">
-        <div className="text-[11px] font-display font-bold text-amber-400 tracking-wide px-2 mb-1">
+      <div className="hw-panel-deep rounded-xl flex-1 min-h-[150px] short:min-h-0 p-2 short:p-1.5 relative flex flex-col">
+        <div className="text-[11px] short:text-[10px] font-display font-bold text-amber-400 tracking-wide px-2 mb-1 short:mb-0">
           CROSSOVER · dB
         </div>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full flex-1">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="w-full h-full flex-1 min-h-0">
           {gridDbs.map((db) => {
             const y = PAD.top + ((36 - db) / 72) * plotH;
             return (
@@ -94,9 +94,9 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
       </div>
 
       {/* Bottom 4 Control Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 shrink-0">
         {/* SUBSONIC */}
-        <div className="hw-panel rounded-xl p-3 flex flex-col justify-between gap-2">
+        <div className="hw-panel rounded-xl p-3 short:p-2 flex flex-col justify-between gap-2 short:gap-1">
           <div className="text-[11px] font-display font-bold text-slate-200 tracking-wide">
             SUBSONIC 24 dB/oct
           </div>
@@ -108,7 +108,8 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
                 max={60}
                 step={1}
                 defaultValue={25}
-                size={84}
+                size={68}
+                shortSize={46}
                 color="blue"
                 label="Subsonic Frequency"
                 disabled={locked}
@@ -123,7 +124,7 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
               disabled={locked}
               aria-pressed={xov.subsonicOn}
               onClick={() => onUpdateXov({ subsonicOn: !xov.subsonicOn })}
-              className={`hw-btn rounded-lg flex-1 h-20 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
+              className={`hw-btn rounded-lg flex-1 h-20 short:h-12 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
                 xov.subsonicOn ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-200'
               }`}
             >
@@ -134,7 +135,7 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
         </div>
 
         {/* HIGH PASS */}
-        <div className="hw-panel rounded-xl p-3 flex flex-col justify-between gap-2">
+        <div className="hw-panel rounded-xl p-3 short:p-2 flex flex-col justify-between gap-2 short:gap-1">
           <div className="text-[11px] font-display font-bold text-slate-200 tracking-wide">
             HIGH PASS
           </div>
@@ -147,7 +148,8 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
                 step={5}
                 defaultValue={80}
                 logScale
-                size={84}
+                size={68}
+                shortSize={46}
                 color="amber"
                 label="High Pass Frequency"
                 disabled={locked}
@@ -163,7 +165,7 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
                 disabled={locked}
                 aria-pressed={xov.highPassOn}
                 onClick={() => onUpdateXov({ highPassOn: !xov.highPassOn })}
-                className={`hw-btn rounded-lg h-10 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
+                className={`hw-btn rounded-lg h-10 short:h-7 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
                   xov.highPassOn ? 'hw-btn-active-amber text-amber-200' : 'text-slate-200'
                 }`}
               >
@@ -174,7 +176,7 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
                 type="button"
                 disabled={locked}
                 onClick={() => onUpdateXov({ highPassSlope: cycleSlope(xov.highPassSlope) })}
-                className="hw-btn rounded-lg h-10 font-mono-tech text-xs font-bold text-slate-100 cursor-pointer"
+                className="hw-btn rounded-lg h-10 short:h-7 font-mono-tech text-xs font-bold text-slate-100 cursor-pointer"
               >
                 {xov.highPassSlope} dB
               </button>
@@ -183,7 +185,7 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
         </div>
 
         {/* LOW PASS */}
-        <div className="hw-panel rounded-xl p-3 flex flex-col justify-between gap-2">
+        <div className="hw-panel rounded-xl p-3 short:p-2 flex flex-col justify-between gap-2 short:gap-1">
           <div className="text-[11px] font-display font-bold text-slate-200 tracking-wide">
             LOW PASS
           </div>
@@ -196,7 +198,8 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
                 step={50}
                 defaultValue={16000}
                 logScale
-                size={84}
+                size={68}
+                shortSize={46}
                 color="purple"
                 label="Low Pass Frequency"
                 disabled={locked}
@@ -212,7 +215,7 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
                 disabled={locked}
                 aria-pressed={xov.lowPassOn}
                 onClick={() => onUpdateXov({ lowPassOn: !xov.lowPassOn })}
-                className={`hw-btn rounded-lg h-10 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
+                className={`hw-btn rounded-lg h-10 short:h-7 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
                   xov.lowPassOn ? 'hw-btn-active-purple text-purple-200' : 'text-slate-200'
                 }`}
               >
@@ -223,7 +226,7 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
                 type="button"
                 disabled={locked}
                 onClick={() => onUpdateXov({ lowPassSlope: cycleSlope(xov.lowPassSlope) })}
-                className="hw-btn rounded-lg h-10 font-mono-tech text-xs font-bold text-slate-100 cursor-pointer"
+                className="hw-btn rounded-lg h-10 short:h-7 font-mono-tech text-xs font-bold text-slate-100 cursor-pointer"
               >
                 {xov.lowPassSlope} dB
               </button>
@@ -232,7 +235,7 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
         </div>
 
         {/* XOVER SEND */}
-        <div className="hw-panel rounded-xl p-3 flex flex-col justify-between gap-2">
+        <div className="hw-panel rounded-xl p-3 short:p-2 flex flex-col justify-between gap-2 short:gap-1">
           <div className="text-[11px] font-display font-bold text-slate-200 tracking-wide">
             XOVER SEND
           </div>
@@ -244,7 +247,8 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
                 max={100}
                 step={1}
                 defaultValue={100}
-                size={84}
+                size={68}
+                shortSize={46}
                 color="cyan"
                 label="Crossover Send Percent"
                 disabled={locked}
@@ -259,7 +263,7 @@ export function XovScreen({ xov, locked, onUpdateXov }: XovScreenProps) {
               disabled={locked}
               aria-pressed={xov.sendOn}
               onClick={() => onUpdateXov({ sendOn: !xov.sendOn })}
-              className={`hw-btn rounded-lg flex-1 h-20 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
+              className={`hw-btn rounded-lg flex-1 h-20 short:h-12 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
                 xov.sendOn ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-200'
               }`}
             >

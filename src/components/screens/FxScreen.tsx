@@ -129,18 +129,18 @@ export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
   ];
 
   return (
-    <div className="h-full p-2 flex items-stretch gap-2 overflow-x-auto hw-scroll">
+    <div className="min-h-full p-2 pb-4 flex items-stretch gap-2 overflow-x-auto hw-scroll">
       {cards.map((c) => (
         <div
           key={c.title}
-          className="hw-panel relative rounded-xl flex-1 min-w-[140px] px-3 pt-5 pb-3 flex flex-col items-center justify-between"
+          className="hw-panel relative rounded-xl flex-1 min-w-[140px] px-3 pt-3.5 pb-2.5 flex flex-col items-center justify-between"
         >
           <ScrewCorners />
           <div className="font-display font-bold text-xs tracking-wider text-cyan-300 text-center">
             {c.title}
           </div>
 
-          <div className="flex-1 flex items-center justify-center my-2">
+          <div className="flex-1 flex items-center justify-center my-1.5">
             <RotaryKnob
               value={c.value}
               min={c.min}
@@ -148,7 +148,7 @@ export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
               step={c.step}
               defaultValue={c.defaultValue}
               bipolar={c.bipolar}
-              size={122}
+              size={96}
               color={c.color}
               label={c.title}
               disabled={locked}

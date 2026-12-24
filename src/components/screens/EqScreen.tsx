@@ -31,7 +31,7 @@ export function EqScreen({
   const bandsR = eq.bandsR[eq.activeBandCount] ?? new Array(eq.activeBandCount).fill(0);
 
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0">
+    <div className="flex flex-col h-full min-h-full gap-2 p-2 pb-2 short:gap-1 short:p-1.5 short:pb-1.5">
       {/* Sub-bar */}
       <div className="flex items-center gap-1.5 overflow-x-auto hw-scroll pb-0.5 shrink-0">
         {BAND_COUNTS.map((cnt) => {
@@ -42,7 +42,7 @@ export function EqScreen({
               type="button"
               onClick={() => onUpdateEq({ activeBandCount: cnt })}
               aria-pressed={active}
-              className={`hw-btn flex-1 rounded-lg px-2.5 h-9 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`hw-btn flex-1 rounded-lg px-2.5 h-9 short:h-7 short:px-2 short:text-[10px] text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
                 active ? 'hw-btn-active-red text-rose-200' : 'text-slate-200'
               }`}
             >
@@ -54,7 +54,7 @@ export function EqScreen({
         <button
           type="button"
           onClick={() => onUpdateEq({ fineAdjust: eq.fineAdjust === 0 ? 1 : 0 })}
-          className={`hw-btn flex-1 rounded-lg px-2.5 h-9 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`hw-btn flex-1 rounded-lg px-2.5 h-9 short:h-7 short:px-2 short:text-[10px] text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
             eq.fineAdjust !== 0 ? 'hw-btn-active-amber text-amber-200' : 'text-slate-200'
           }`}
         >
@@ -64,7 +64,7 @@ export function EqScreen({
         <button
           type="button"
           onClick={onOpenMicTune}
-          className="hw-btn flex-1 rounded-lg px-2.5 h-9 text-xs font-display font-bold text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+          className="hw-btn flex-1 rounded-lg px-2.5 h-9 short:h-7 short:px-2 short:text-[10px] text-xs font-display font-bold text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
         >
           AUTO
         </button>
@@ -72,7 +72,7 @@ export function EqScreen({
         <button
           type="button"
           onClick={onOpenEarTune}
-          className="hw-btn flex-1 rounded-lg px-2.5 h-9 text-xs font-display font-bold text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
+          className="hw-btn flex-1 rounded-lg px-2.5 h-9 short:h-7 short:px-2 short:text-[10px] text-xs font-display font-bold text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
         >
           EAR
         </button>
@@ -81,7 +81,7 @@ export function EqScreen({
           type="button"
           onClick={() => onUpdateEq({ enabled: !eq.enabled })}
           aria-pressed={eq.enabled}
-          className={`hw-btn flex-1 rounded-lg px-2.5 h-9 flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`hw-btn flex-1 rounded-lg px-2.5 h-9 short:h-7 short:px-2 short:text-[10px] flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
             eq.enabled ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-300'
           }`}
         >
@@ -93,7 +93,7 @@ export function EqScreen({
           type="button"
           onClick={onToggleSweep}
           aria-pressed={sweepActive}
-          className={`hw-btn flex-1 rounded-lg px-2.5 h-9 flex items-center justify-center gap-1.5 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`hw-btn flex-1 rounded-lg px-2.5 h-9 short:h-7 short:px-2 short:text-[10px] flex items-center justify-center gap-1.5 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
             sweepActive ? 'hw-btn-active-amber text-amber-200' : 'text-slate-200'
           }`}
         >
@@ -105,7 +105,7 @@ export function EqScreen({
           type="button"
           onClick={() => onUpdateEq({ linkLR: !eq.linkLR })}
           aria-pressed={eq.linkLR}
-          className={`hw-btn flex-1 rounded-lg px-2.5 h-9 flex items-center justify-center gap-1.5 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`hw-btn flex-1 rounded-lg px-2.5 h-9 short:h-7 short:px-2 short:text-[10px] flex items-center justify-center gap-1.5 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
             eq.linkLR ? 'hw-btn-active-green text-emerald-200' : 'text-slate-300'
           }`}
         >
@@ -115,13 +115,13 @@ export function EqScreen({
       </div>
 
       {/* Main Dual L / R Graphic EQ Layout */}
-      <div className="flex-1 min-h-0 flex items-stretch gap-2">
+      <div className="flex-1 min-h-0 flex items-stretch gap-2 short:gap-1.5">
         {/* Left Volume Strip */}
-        <div className="hw-panel relative rounded-lg w-[78px] shrink-0 px-2 pt-4 pb-2 flex flex-col items-center justify-between">
+        <div className="hw-panel relative rounded-lg w-[78px] short:w-[64px] shrink-0 px-2 pt-4 pb-2 short:px-1.5 short:pt-2 short:pb-1 flex flex-col items-center justify-between">
           <ScrewCorners />
           <div className="text-center leading-tight">
-            <div className="font-display font-bold text-sm text-slate-100">L VOL</div>
-            <div className="text-[9px] font-display text-slate-400">LEFT</div>
+            <div className="font-display font-bold text-sm short:text-xs text-slate-100">L VOL</div>
+            <div className="text-[9px] short:text-[8px] font-display text-slate-400">LEFT</div>
           </div>
           <button
             type="button"
@@ -132,7 +132,7 @@ export function EqScreen({
             <span>SET</span>
             <LedDot on color="cyan" size="xs" />
           </button>
-          <div className="flex-1 flex items-center w-full py-2 min-h-[140px]">
+          <div className="flex-1 flex items-center w-full py-1.5 min-h-[110px] short:py-0.5 short:min-h-[60px]">
             <VerticalFader
               value={eq.lVolDb}
               min={-12}
@@ -141,18 +141,18 @@ export function EqScreen({
               defaultValue={0}
               label="Left Channel Volume"
               color="cyan"
-              heightClass="h-full min-h-[120px]"
+              heightClass="h-full min-h-[96px] short:min-h-[54px]"
               disabled={locked}
               onChange={(v) => onUpdateEq({ lVolDb: v })}
             />
           </div>
-          <div className="hw-panel-deep w-full rounded px-1 py-1 text-center font-mono-tech text-[11px] font-semibold text-cyan-200">
+          <div className="hw-panel-deep w-full rounded px-1 py-1 short:py-0.5 text-center font-mono-tech text-[11px] short:text-[9px] font-semibold text-cyan-200">
             {formatDb(eq.lVolDb)} dB
           </div>
         </div>
 
         {/* Center Stacked L & R Band Banks */}
-        <div className="flex-1 min-w-0 flex flex-col gap-1.5 min-h-0">
+        <div className="flex-1 min-w-0 flex flex-col gap-1.5 short:gap-1 min-h-0">
           {(['L', 'R'] as const).map((ch) => {
             const values = ch === 'L' ? bandsL : bandsR;
             const isCyan = ch === 'L';
@@ -163,7 +163,7 @@ export function EqScreen({
             return (
               <div
                 key={ch}
-                className="hw-panel rounded-lg flex-1 min-h-0 px-2 py-1.5 flex items-stretch gap-2"
+                className="hw-panel rounded-lg flex-1 min-h-0 px-2 py-1.5 short:py-1 flex items-stretch gap-2 short:gap-1"
               >
                 {/* Channel label */}
                 <div className="w-10 shrink-0 flex flex-col items-center justify-center gap-1 border-r border-[#25303d] pr-1">
@@ -186,7 +186,7 @@ export function EqScreen({
                         key={`${ch}_${hz}_${i}`}
                         className="flex flex-col items-center justify-between flex-1 min-w-[28px] max-w-[44px] h-full py-0.5"
                       >
-                        <span className={`font-mono-tech text-[10px] font-semibold leading-none ${accentText}`}>
+                        <span className={`font-mono-tech text-[10px] short:text-[8px] font-semibold leading-none ${accentText}`}>
                           {val > 0 ? `+${Number.isInteger(val) ? val : val.toFixed(1)}` : Number.isInteger(val) ? val : val.toFixed(1)}
                         </span>
 
@@ -230,7 +230,7 @@ export function EqScreen({
                               onSetBand(ch, i, 0);
                             }
                           }}
-                          className={`relative flex-1 w-full flex items-center justify-center my-1 min-h-[70px] select-none touch-none rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
+                          className={`relative flex-1 w-full flex items-center justify-center my-1 short:my-0.5 min-h-[70px] short:min-h-[38px] select-none touch-none rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 ${
                             locked || !eq.enabled ? 'cursor-not-allowed opacity-55' : 'cursor-ns-resize'
                           }`}
                         >
@@ -260,7 +260,7 @@ export function EqScreen({
                           />
                         </div>
 
-                        <span className="font-mono-tech text-[9px] text-slate-300 leading-none">
+                        <span className="font-mono-tech text-[9px] short:text-[8px] text-slate-300 leading-none">
                           {formatFreq(hz)}
                         </span>
                       </div>
@@ -273,11 +273,11 @@ export function EqScreen({
         </div>
 
         {/* Right Volume Strip */}
-        <div className="hw-panel relative rounded-lg w-[78px] shrink-0 px-2 pt-4 pb-2 flex flex-col items-center justify-between">
+        <div className="hw-panel relative rounded-lg w-[78px] short:w-[64px] shrink-0 px-2 pt-4 pb-2 short:px-1.5 short:pt-2 short:pb-1 flex flex-col items-center justify-between">
           <ScrewCorners />
           <div className="text-center leading-tight">
-            <div className="font-display font-bold text-sm text-slate-100">R VOL</div>
-            <div className="text-[9px] font-display text-slate-400">RIGHT</div>
+            <div className="font-display font-bold text-sm short:text-xs text-slate-100">R VOL</div>
+            <div className="text-[9px] short:text-[8px] font-display text-slate-400">RIGHT</div>
           </div>
           <button
             type="button"
@@ -288,7 +288,7 @@ export function EqScreen({
             <span>SET</span>
             <LedDot on color="amber" size="xs" />
           </button>
-          <div className="flex-1 flex items-center w-full py-2 min-h-[140px]">
+          <div className="flex-1 flex items-center w-full py-1.5 min-h-[110px] short:py-0.5 short:min-h-[60px]">
             <VerticalFader
               value={eq.rVolDb}
               min={-12}
@@ -297,12 +297,12 @@ export function EqScreen({
               defaultValue={0}
               label="Right Channel Volume"
               color="amber"
-              heightClass="h-full min-h-[120px]"
+              heightClass="h-full min-h-[96px] short:min-h-[54px]"
               disabled={locked}
               onChange={(v) => onUpdateEq({ rVolDb: v })}
             />
           </div>
-          <div className="hw-panel-deep w-full rounded px-1 py-1 text-center font-mono-tech text-[11px] font-semibold text-amber-200">
+          <div className="hw-panel-deep w-full rounded px-1 py-1 short:py-0.5 text-center font-mono-tech text-[11px] short:text-[9px] font-semibold text-amber-200">
             {formatDb(eq.rVolDb)} dB
           </div>
         </div>

@@ -26,9 +26,9 @@ export function RtaScreen({ meters, isPlaying, onOpenFullscreen }: RtaScreenProp
   const hasSound = meters.dominantHz > 0 && meters.rmsDb > -65;
 
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0">
-      <div className="hw-panel-deep rounded-xl flex-1 min-h-[220px] p-3 flex flex-col justify-between">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full flex-1" data-testid="rta-chart">
+    <div className="flex flex-col h-full min-h-full gap-2 p-2 pb-4 short:gap-1 short:p-1.5 short:pb-1.5">
+      <div className="hw-panel-deep rounded-xl flex-1 min-h-[170px] short:min-h-0 p-3 short:p-1.5 flex flex-col justify-between overflow-hidden">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="w-full flex-1 min-h-0" data-testid="rta-chart">
           {/* Fine dark blue-slate analyzer grid */}
           {Array.from({ length: 18 }).map((_, i) => {
             const y = 12 + (i / 17) * (H - 28);
@@ -74,7 +74,7 @@ export function RtaScreen({ meters, isPlaying, onOpenFullscreen }: RtaScreenProp
           })}
         </svg>
 
-        <div className="flex justify-between text-[11px] font-mono-tech text-slate-300 px-3 pt-1">
+        <div className="flex justify-between text-[11px] short:text-[9px] font-mono-tech text-slate-300 px-3 pt-1 short:pt-0.5">
           {RTA_LABELS.map((l) => (
             <span key={l}>{l}</span>
           ))}
@@ -82,7 +82,7 @@ export function RtaScreen({ meters, isPlaying, onOpenFullscreen }: RtaScreenProp
       </div>
 
       <div className="flex items-center justify-between gap-2 shrink-0 px-1">
-        <span className={`text-xs font-mono-tech font-semibold ${hasSound ? 'text-cyan-300' : 'text-amber-400'}`}>
+        <span className={`text-xs short:text-[10px] font-mono-tech font-semibold ${hasSound ? 'text-cyan-300' : 'text-amber-400'}`}>
           {hasSound
             ? `${meters.dominantHz} Hz · ${meters.rmsDb.toFixed(1)} dB RMS · ${isPlaying ? 'กำลังเล่นเสียง' : 'สัญญาณเข้า'}`
             : 'ยังไม่มีเสียง'}
@@ -90,7 +90,7 @@ export function RtaScreen({ meters, isPlaying, onOpenFullscreen }: RtaScreenProp
         <button
           type="button"
           onClick={onOpenFullscreen}
-          className="hw-btn rounded-lg px-5 h-10 text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap"
+          className="hw-btn rounded-lg px-5 h-10 short:h-7 short:px-3 short:text-[11px] text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap"
         >
           🌈 เต็มจอ
         </button>

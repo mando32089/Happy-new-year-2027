@@ -1,5 +1,20 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { clampFinite } from '../audio/dspMath';
+
+export function useShortViewport(maxHeight = 520): boolean {
+  const [isShort, setIsShort] = useState(() =>
+    typeof window !== 'undefined' ? window.innerHeight <= maxHeight : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia(`(max-height: ${maxHeight}px)`);
+    const update = () => setIsShort(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [maxHeight]);
+  return isShort;
+}
 
 export type AccentColor = 'cyan' | 'amber' | 'green' | 'red' | 'purple' | 'blue' | 'pink';
 
@@ -49,6 +64,7 @@ interface RotaryKnobProps {
   step?: number;
   defaultValue?: number;
   size?: number;
+  shortSize?: number;
   color?: AccentColor;
   label: string;
   onChange: (val: number) => void;
@@ -64,6 +80,7 @@ export function RotaryKnob({
   step = 1,
   defaultValue,
   size = 86,
+  shortSize,
   color = 'cyan',
   label,
   onChange,
@@ -71,6 +88,8 @@ export function RotaryKnob({
   bipolar = false,
   logScale = false,
 }: RotaryKnobProps) {
+  const isShort = useShortViewport();
+  const effectiveSize = isShort && shortSize !== undefined ? shortSize : size;
   const dragRef = useRef<{ startY: number; startNorm: number } | null>(null);
 
   const toNorm = useCallback(
@@ -105,9 +124,9 @@ export function RotaryKnob({
   const angleDeg = startDeg + norm * (endDeg - startDeg);
 
   const strokeColor = ACCENT_HEX[color];
-  const r = size * 0.43;
-  const cx = size / 2;
-  const cy = size / 2;
+  const r = effectiveSize * 0.43;
+  const cx = effectiveSize / 2;
+  const cy = effectiveSize / 2;
 
   const arcPath = (a0Deg: number, a1Deg: number) => {
     const a0 = ((a0Deg - 90) * Math.PI) / 180;
@@ -189,15 +208,15 @@ export function RotaryKnob({
       className={`relative inline-flex items-center justify-center select-none touch-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 ${
         disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-ns-resize'
       }`}
-      style={{ width: size, height: size }}
+      style={{ width: effectiveSize, height: effectiveSize }}
     >
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="pointer-events-none">
+      <svg width={effectiveSize} height={effectiveSize} viewBox={`0 0 ${effectiveSize} ${effectiveSize}`} className="pointer-events-none">
         {/* Track arc */}
         <path
           d={arcPath(startDeg, endDeg)}
           fill="none"
           stroke="#0a0e14"
-          strokeWidth={Math.max(3, size * 0.055)}
+          strokeWidth={Math.max(3, effectiveSize * 0.055)}
           strokeLinecap="round"
         />
         {/* Active glowing arc */}
@@ -206,7 +225,7 @@ export function RotaryKnob({
             d={arcPath(activeStart, activeEnd)}
             fill="none"
             stroke={strokeColor}
-            strokeWidth={Math.max(2.5, size * 0.048)}
+            strokeWidth={Math.max(2.5, effectiveSize * 0.048)}
             strokeLinecap="round"
             style={{ filter: `drop-shadow(0 0 4px ${strokeColor}88)` }}
           />
@@ -217,8 +236,8 @@ export function RotaryKnob({
       <div
         className="absolute rounded-full pointer-events-none"
         style={{
-          width: size * 0.72,
-          height: size * 0.72,
+          width: effectiveSize * 0.72,
+          height: effectiveSize * 0.72,
           background:
             'radial-gradient(circle at 32% 28%, #9aa4b2 0%, #5b6573 42%, #2c333d 76%, #181d24 100%)',
           border: '1px solid #0b0e13',
@@ -445,7 +464,7 @@ export function AnalogVuMeter({
   return (
     <div
       className={`vu-face relative rounded-lg overflow-hidden select-none w-full ${
-        compact ? 'h-24' : 'h-full min-h-[260px]'
+        compact ? 'h-24 short:h-16' : 'h-full min-h-[140px] short:min-h-[95px]'
       }`}
     >
       <span

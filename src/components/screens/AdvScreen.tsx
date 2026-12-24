@@ -24,12 +24,12 @@ function SettingRow<T extends string>({
   onChange: (val: T) => void;
 }) {
   return (
-    <div className="hw-panel rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
-        <div className="text-sm font-bold text-cyan-300">{title}</div>
-        <div className="text-xs text-slate-300 mt-0.5">{desc}</div>
+    <div className="hw-panel rounded-xl px-4 py-3.5 short:px-3 short:py-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 short:gap-2 flex-1 min-h-0">
+      <div className="min-w-0 leading-tight">
+        <div className="text-sm short:text-[11px] font-bold text-cyan-300 truncate">{title}</div>
+        <div className="text-xs short:text-[9px] text-slate-300 mt-0.5 short:mt-0 truncate">{desc}</div>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1.5 short:gap-1 shrink-0">
         {options.map((opt) => {
           const active = opt.id === value;
           return (
@@ -38,7 +38,7 @@ function SettingRow<T extends string>({
               type="button"
               aria-pressed={active}
               onClick={() => onChange(opt.id)}
-              className={`hw-btn rounded-lg px-4 h-10 min-w-[92px] flex items-center justify-center gap-2 text-xs font-display font-bold cursor-pointer whitespace-nowrap ${
+              className={`hw-btn rounded-lg px-4 h-10 min-w-[92px] short:px-2.5 short:h-7 short:min-w-[66px] short:text-[10px] flex items-center justify-center gap-2 short:gap-1 text-xs font-display font-bold cursor-pointer whitespace-nowrap ${
                 active ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-200'
               }`}
             >
@@ -55,7 +55,7 @@ function SettingRow<T extends string>({
 export function AdvScreen({ adv, onUpdateAdv, onRequestResetAll }: AdvScreenProps) {
   const { platform, isInstalled } = usePWAInstall();
   return (
-    <div className="h-full p-2 flex flex-col gap-2 overflow-y-auto hw-scroll">
+    <div className="h-full p-2 short:p-1.5 flex flex-col gap-2 short:gap-1 overflow-y-auto hw-scroll">
       <SettingRow<AudioMode>
         title="โหมดเครื่องเสียง"
         desc="AUTO คุมทุกเสียง ถ้าเครื่องไม่ยอมจะคุมรายแอป · PER APP คุมเฉพาะแอปเพลงที่แจ้งเซสชันมา"
@@ -115,34 +115,36 @@ export function AdvScreen({ adv, onUpdateAdv, onRequestResetAll }: AdvScreenProp
       />
 
       {/* Cross-OS App Installation */}
-      <div className="hw-panel rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="text-sm font-bold text-cyan-300">
+      <div className="hw-panel rounded-xl px-4 py-3.5 short:px-3 short:py-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 short:gap-2 flex-1 min-h-0">
+        <div className="min-w-0 leading-tight">
+          <div className="text-sm short:text-[11px] font-bold text-cyan-300 truncate">
             ติดตั้งเป็นแอปข้ามระบบปฏิบัติการ ({platform})
           </div>
-          <div className="text-xs text-slate-300 mt-0.5">
+          <div className="text-xs short:text-[9px] text-slate-300 mt-0.5 short:mt-0 truncate">
             รองรับ Windows · macOS · Linux · Android · iOS/iPadOS · ChromeOS พร้อมใช้งานออฟไลน์เต็มรูปแบบ
           </div>
         </div>
         {isInstalled ? (
-          <div className="hw-btn hw-btn-active-green rounded-lg px-4 h-10 flex items-center justify-center text-xs font-bold text-emerald-200 whitespace-nowrap">
+          <div className="hw-btn hw-btn-active-green rounded-lg px-4 h-10 short:h-7 flex items-center justify-center text-xs short:text-[10px] font-bold text-emerald-200 whitespace-nowrap shrink-0">
             ✓ ติดตั้งแล้ว
           </div>
         ) : (
-          <PWAInstallButton compact={false} />
+          <div className="shrink-0">
+            <PWAInstallButton compact />
+          </div>
         )}
       </div>
 
       {/* Reset Factory Defaults */}
-      <div className="hw-panel rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="text-sm font-bold text-rose-400">คืนค่าเริ่มต้นจากโรงงาน</div>
-          <div className="text-xs text-slate-300 mt-0.5">ล้างค่าปรับทั้งหมดและพรีเซ็ตที่บันทึกไว้ในเครื่องนี้</div>
+      <div className="hw-panel rounded-xl px-4 py-3.5 short:px-3 short:py-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 short:gap-2 flex-1 min-h-0">
+        <div className="min-w-0 leading-tight">
+          <div className="text-sm short:text-[11px] font-bold text-rose-400">คืนค่าเริ่มต้นจากโรงงาน</div>
+          <div className="text-xs short:text-[9px] text-slate-300 mt-0.5 short:mt-0 truncate">ล้างค่าปรับทั้งหมดและพรีเซ็ตที่บันทึกไว้ในเครื่องนี้</div>
         </div>
         <button
           type="button"
           onClick={onRequestResetAll}
-          className="hw-btn hw-btn-active-red rounded-lg px-5 h-10 text-xs font-bold text-rose-200 cursor-pointer whitespace-nowrap"
+          className="hw-btn hw-btn-active-red rounded-lg px-5 h-10 short:h-7 short:px-3 short:text-[10px] text-xs font-bold text-rose-200 cursor-pointer whitespace-nowrap shrink-0"
         >
           รีเซ็ตค่าทั้งหมด
         </button>

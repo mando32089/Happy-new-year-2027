@@ -162,7 +162,7 @@ export function DjScreen() {
     const speedPct = ((deck.speed - 50) / 100) * 100;
 
     return (
-      <div className="hw-panel rounded-xl p-3 flex flex-col justify-between gap-3 flex-1 min-w-0">
+      <div className="hw-panel rounded-xl p-3 short:p-2 flex flex-col justify-between gap-3 short:gap-1 flex-1 min-w-0">
         <input
           ref={ref}
           type="file"
@@ -173,7 +173,7 @@ export function DjScreen() {
             e.target.value = '';
           }}
         />
-        <div className={`font-display font-bold text-xs tracking-wide truncate ${colorClass}`}>
+        <div className={`font-display font-bold text-xs short:text-[10px] tracking-wide truncate ${colorClass}`}>
           {label} · {deck.title}
         </div>
 
@@ -199,18 +199,18 @@ export function DjScreen() {
         </div>
 
         {/* Controls row */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 short:gap-1.5">
           <button
             type="button"
             onClick={() => ref.current?.click()}
-            className="hw-btn rounded-lg h-11 text-xs font-bold text-slate-100 cursor-pointer"
+            className="hw-btn rounded-lg h-11 short:h-7 text-xs short:text-[10px] font-bold text-slate-100 cursor-pointer"
           >
             เลือกเพลง
           </button>
           <button
             type="button"
             onClick={() => cueDeck(isA ? 'A' : 'B')}
-            className="hw-btn rounded-lg h-11 flex items-center justify-center gap-1.5 text-xs font-display font-bold text-slate-100 cursor-pointer"
+            className="hw-btn rounded-lg h-11 short:h-7 flex items-center justify-center gap-1.5 text-xs short:text-[10px] font-display font-bold text-slate-100 cursor-pointer"
           >
             <SkipBack className="w-3.5 h-3.5 fill-current" />
             <span>CUE</span>
@@ -218,7 +218,7 @@ export function DjScreen() {
           <button
             type="button"
             onClick={() => toggleDeckPlay(isA ? 'A' : 'B')}
-            className={`hw-btn rounded-lg h-11 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
+            className={`hw-btn rounded-lg h-11 short:h-7 flex items-center justify-center gap-2 text-xs short:text-[10px] font-bold cursor-pointer ${
               deck.playing ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-100'
             }`}
           >
@@ -228,8 +228,8 @@ export function DjScreen() {
         </div>
 
         {/* VOL */}
-        <div className="flex flex-col gap-1">
-          <div className="font-mono-tech text-[11px] font-semibold text-slate-200">
+        <div className="flex flex-col gap-1 short:gap-0">
+          <div className="font-mono-tech text-[11px] short:text-[9.5px] font-semibold text-slate-200">
             VOL {Math.round(deck.vol)}%
           </div>
           <input
@@ -246,8 +246,8 @@ export function DjScreen() {
         </div>
 
         {/* SPEED */}
-        <div className="flex flex-col gap-1">
-          <div className="font-mono-tech text-[11px] font-semibold text-slate-200 text-right">
+        <div className="flex flex-col gap-1 short:gap-0">
+          <div className="font-mono-tech text-[11px] short:text-[9.5px] font-semibold text-slate-200 text-right">
             SPEED {Math.round(deck.speed)}%
           </div>
           <input
@@ -268,16 +268,16 @@ export function DjScreen() {
   };
 
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0 overflow-y-auto hw-scroll">
+    <div className="flex flex-col h-full gap-2 short:gap-1 p-2 short:p-1.5 min-h-0 overflow-y-auto hw-scroll">
       {/* Dual Decks */}
-      <div className="flex-1 flex flex-col md:flex-row gap-2 min-h-[240px]">
+      <div className="flex-1 flex flex-col md:flex-row gap-2 short:gap-1.5 min-h-[240px] short:min-h-0">
         {renderDeck('DECK A', deckA, true)}
         {renderDeck('DECK B', deckB, false)}
       </div>
 
       {/* Crossfader + Auto Fade */}
-      <div className="hw-panel rounded-xl px-3 py-2.5 flex items-center gap-3 shrink-0">
-        <span className="font-display font-bold text-sm text-cyan-300">A</span>
+      <div className="hw-panel rounded-xl px-3 py-2.5 short:px-2.5 short:py-1 flex items-center gap-3 short:gap-2 shrink-0">
+        <span className="font-display font-bold text-sm short:text-xs text-cyan-300">A</span>
         <input
           type="range"
           min={0}
@@ -288,11 +288,11 @@ export function DjScreen() {
           onChange={(e) => setCrossfade(parseFloat(e.target.value))}
           className="hw-slider flex-1"
         />
-        <span className="font-display font-bold text-sm text-amber-300">B</span>
+        <span className="font-display font-bold text-sm short:text-xs text-amber-300">B</span>
         <button
           type="button"
           onClick={handleAutoFade}
-          className={`hw-btn rounded-lg px-5 h-10 font-display font-bold text-xs cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`hw-btn rounded-lg px-5 h-10 short:h-7 short:px-3 font-display font-bold text-xs short:text-[10px] cursor-pointer whitespace-nowrap shrink-0 ${
             autoFading ? 'hw-btn-active-amber text-amber-200' : 'text-slate-100'
           }`}
         >
@@ -301,13 +301,13 @@ export function DjScreen() {
       </div>
 
       {/* 8-Pad Soundboard */}
-      <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 shrink-0">
+      <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 short:gap-1 shrink-0">
         {SOUND_PADS.map((p) => (
           <button
             key={p.id}
             type="button"
             onClick={() => firePad(p.id)}
-            className={`hw-btn rounded-lg h-12 text-xs font-bold cursor-pointer ${
+            className={`hw-btn rounded-lg h-12 short:h-8 text-xs short:text-[10px] font-bold cursor-pointer ${
               activePad === p.id ? 'hw-btn-active-amber text-amber-200 scale-[0.97]' : 'text-slate-100'
             }`}
           >

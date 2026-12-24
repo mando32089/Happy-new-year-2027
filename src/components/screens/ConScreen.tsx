@@ -70,16 +70,16 @@ export function ConScreen({
     .join(' ');
 
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0">
+    <div className="flex flex-col h-full min-h-full gap-2 p-2 short:gap-1 short:p-1.5">
       {/* Top Console Strip: EQ curve + Mix Bus LEDs + Dual Sub VU + Adjust Knob */}
-      <div className="hw-panel rounded-xl p-2.5 grid grid-cols-1 md:grid-cols-12 gap-3 shrink-0 items-center">
+      <div className="hw-panel rounded-xl p-2.5 short:p-1.5 grid grid-cols-1 md:grid-cols-12 gap-3 short:gap-2 shrink-0 items-center">
         {/* Selected CH Curve */}
-        <div className="md:col-span-4 flex flex-col gap-1">
-          <div className="font-display font-bold text-xs text-cyan-300 tracking-wide">
+        <div className="md:col-span-4 flex flex-col gap-1 short:gap-0.5">
+          <div className="font-display font-bold text-xs short:text-[10px] text-cyan-300 tracking-wide">
             {selected.num ? `CH ${selected.num} ` : ''}
             {selected.label} · {selected.fmt(mix[selected.key])}
           </div>
-          <div className="hw-panel-deep rounded-lg p-1.5 h-24 flex items-center">
+          <div className="hw-panel-deep rounded-lg p-1.5 short:p-1 h-24 short:h-14 flex items-center">
             <svg viewBox="0 0 280 72" className="w-full h-full">
               {[12, 36, 60].map((y) => (
                 <line key={y} x1="0" y1={y} x2="280" y2={y} stroke={y === 36 ? '#334155' : '#1e2733'} strokeWidth="1" />
@@ -131,6 +131,7 @@ export function ConScreen({
             step={selected.step}
             defaultValue={selected.def}
             size={68}
+            shortSize={42}
             color={selected.color}
             label={`Adjust ${selected.label}`}
             disabled={locked}
@@ -143,7 +144,7 @@ export function ConScreen({
       </div>
 
       {/* Console Channel Strip Faders */}
-      <div className="flex-1 min-h-0 flex items-stretch gap-1 overflow-x-auto hw-scroll pb-1">
+      <div className="flex-1 min-h-[210px] short:min-h-0 flex items-stretch gap-1 overflow-x-auto hw-scroll pb-0.5">
         {channels.map((ch) => {
           const isSel = ch.key === selectedKey;
           const accent =
@@ -205,7 +206,7 @@ export function ConScreen({
                 </button>
               </div>
 
-              <div className="flex-1 flex items-center justify-center w-full min-h-[120px] py-1">
+              <div className="flex-1 flex items-center justify-center w-full min-h-[120px] short:min-h-[82px] py-1 short:py-0.5">
                 <VerticalFader
                   value={mix[ch.key]}
                   min={ch.min}
@@ -216,7 +217,7 @@ export function ConScreen({
                   color={ch.color}
                   capStyle={ch.isMain ? 'red' : 'metal'}
                   meterLevel={meters.rmsDb > -60 ? level * 0.8 : 0}
-                  heightClass="h-full min-h-[110px]"
+                  heightClass="h-full min-h-[110px] short:min-h-[74px]"
                   disabled={locked}
                   onChange={(v) => onUpdateMix({ [ch.key]: v })}
                 />

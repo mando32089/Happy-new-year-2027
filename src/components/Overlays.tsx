@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Monitor, Radio, ShieldCheck, Volume2, X } from 'lucide-react';
+import { Monitor, Radio, Settings, ShieldCheck, Smartphone, Volume2, X } from 'lucide-react';
 import { MeterSnapshot, OutputDeviceId } from '../types/dsp';
 import { ROOM_TUNE_FREQS, formatFreq } from '../audio/dspMath';
 import { LedDot } from './HardwareControls';
@@ -339,9 +339,15 @@ export function ExternalAudioModal({
   extError,
   extAccepted,
   extBusy,
+  nativeAvailable,
+  nativeActive,
+  nativeMode,
+  nativeSessions,
   meters,
   onAcceptChange,
   onStartCapture,
+  onStartNativeSystemEq,
+  onOpenAndroidSettings,
   onStopCapture,
   onClose,
 }: {
@@ -351,9 +357,15 @@ export function ExternalAudioModal({
   extError: string | null;
   extAccepted: boolean;
   extBusy: boolean;
+  nativeAvailable: boolean;
+  nativeActive: boolean;
+  nativeMode: string;
+  nativeSessions: number;
   meters: MeterSnapshot;
   onAcceptChange: (accepted: boolean) => void;
   onStartCapture: (mode: 'display' | 'input') => void;
+  onStartNativeSystemEq: () => void;
+  onOpenAndroidSettings: () => void;
   onStopCapture: () => void;
   onClose: () => void;
 }) {
@@ -380,10 +392,12 @@ export function ExternalAudioModal({
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-cyan-200">
-                รับเสียงจากแอปภายนอก (YouTube · Spotify · อื่น ๆ)
+                ปรับเสียง YouTube Music · YouTube · Spotify
               </h2>
               <p className="text-[11px] text-slate-400">
-                ส่งเสียงจากแอปเพลงอื่นเข้ามาผ่านวงจร EQ · FX · DYN · XOV ของ EQ Master PRO แบบเรียลไทม์
+                {nativeAvailable
+                  ? 'โหมด Android APK: ปรับเสียงแอปเพลงที่เล่นเบื้องหลังได้ทั้งเครื่องแบบเรียลไทม์'
+                  : 'ส่งเสียงจากแอปเพลงอื่นเข้ามาผ่านวงจร EQ · FX · DYN · XOV แบบเรียลไทม์'}
               </p>
             </div>
           </div>
@@ -409,20 +423,26 @@ export function ExternalAudioModal({
                 }}
               />
               <span className="text-xs font-bold text-slate-100 truncate">
-                {extActive ? `กำลังรับเสียง: ${extLabel}` : 'สถานะ: ปิดอยู่ (EXT OFF)'}
+                {extActive ? `กำลังทำงาน: ${extLabel}` : 'สถานะ: ปิดอยู่ (EXT OFF)'}
               </span>
             </div>
-            <div className="mt-2 h-2 rounded-full bg-[#090d12] overflow-hidden border border-[#222d3a]">
-              <div
-                className="h-full transition-[width] duration-75"
-                style={{
-                  width: `${extActive ? meterPct : 0}%`,
-                  background: 'linear-gradient(90deg, #2dd4bf 0%, #f59e0b 78%, #ef4444 100%)',
-                }}
-              />
-            </div>
+            {!nativeActive && (
+              <div className="mt-2 h-2 rounded-full bg-[#090d12] overflow-hidden border border-[#222d3a]">
+                <div
+                  className="h-full transition-[width] duration-75"
+                  style={{
+                    width: `${extActive ? meterPct : 0}%`,
+                    background: 'linear-gradient(90deg, #2dd4bf 0%, #f59e0b 78%, #ef4444 100%)',
+                  }}
+                />
+              </div>
+            )}
             <div className="text-[10px] font-mono-tech text-slate-400 mt-1">
-              {extActive ? `LEVEL ${meters.rmsDb.toFixed(1)} dB · DSP เปิดอัตโนมัติ` : 'กดยอมรับด้านล่างแล้วเลือกแหล่งเสียงเพื่อเริ่มขอสิทธิ์'}
+              {nativeActive
+                ? `ANDROID ${nativeMode || 'SYSTEM EQ'} · ช่องสัญญาณที่จับอยู่: ${nativeSessions}`
+                : extActive
+                  ? `LEVEL ${meters.rmsDb.toFixed(1)} dB · DSP เปิดอัตโนมัติ`
+                  : 'ติ๊กยอมรับสิทธิ์ด้านล่าง แล้วกดเปิดโหมดที่ต้องการ'}
             </div>
           </div>
           {extActive && (
@@ -447,15 +467,53 @@ export function ExternalAudioModal({
           <div className="text-xs text-slate-200 leading-relaxed">
             <span className="inline-flex items-center gap-1 font-bold text-amber-300">
               <ShieldCheck className="w-3.5 h-3.5" />
-              ยอมรับและอนุญาตสิทธิ์รับเสียงภายนอก
+              ยอมรับและอนุญาตสิทธิ์ปรับเสียงจากแอปภายนอก
             </span>
             <p className="text-[11px] text-slate-300 mt-0.5">
-              ฉันยินยอมให้ EQ Master PRO ขออนุญาตผ่านเบราว์เซอร์เพื่อนำสัญญาณเสียงจากแอป/แท็บเพลงที่เลือกมาประมวลผล EQ และเอฟเฟกต์ในเครื่องนี้เท่านั้น (ไม่มีการบันทึกหรือส่งออกเสียงไปที่อื่น)
+              ฉันยินยอมให้ EQ Master PRO ขออนุญาตระบบเพื่อปรับแต่งสัญญาณเสียงจาก YouTube Music, YouTube Premium, Spotify หรือแอปเพลงอื่นในเครื่องนี้เท่านั้น (ไม่มีการบันทึกหรือส่งข้อมูลเสียงออกไปที่อื่น)
             </p>
           </div>
         </label>
 
-        {/* Source Selection Buttons */}
+        {/* Native Android APK Mode Button */}
+        {nativeAvailable && (
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              disabled={!extAccepted || extBusy}
+              onClick={onStartNativeSystemEq}
+              className={`hw-btn rounded-xl p-3.5 flex items-start gap-3 text-left transition ${
+                !extAccepted || extBusy
+                  ? 'opacity-45 cursor-not-allowed'
+                  : 'hw-btn-active-cyan cursor-pointer hover:brightness-110'
+              }`}
+            >
+              <Smartphone className="w-5 h-5 text-cyan-300 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-xs sm:text-sm font-bold text-cyan-200">
+                  {extBusy
+                    ? 'กำลังเปิดระบบปรับเสียงทั้งเครื่อง...'
+                    : nativeActive
+                      ? 'ระบบปรับเสียงทั้งเครื่องกำลังทำงานอยู่ (แตะเพื่อซิงก์ใหม่)'
+                      : 'เปิดปรับเสียงทั้งเครื่อง (Android System EQ)'}
+                </div>
+                <div className="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                  เปิดเพลงใน YouTube Music / YouTube Premium / Spotify เล่นพื้นหลัง แล้วสลับกลับมาเลื่อน EQ ได้ทันที (รองรับ DynamicsProcessing · BassBoost · Virtualizer · Limiter)
+                </div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAndroidSettings}
+              className="hw-btn rounded-lg px-3 py-2 flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-300 hover:text-cyan-200 cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              ตั้งค่าแบตเตอรี่ / เบื้องหลัง (สำหรับ OPPO / Realme / Xiaomi)
+            </button>
+          </div>
+        )}
+
+        {/* Browser / Desktop Capture & Line-In Source Buttons */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
             type="button"
@@ -473,7 +531,7 @@ export function ExternalAudioModal({
                 {extBusy ? 'กำลังขออนุญาต...' : 'จับเสียงแท็บ / หน้าจอระบบ'}
               </div>
               <div className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-                YouTube · YouTube Premium · Spotify Web · SoundCloud (ติ๊ก &quot;แชร์เสียง&quot;)
+                คอมพิวเตอร์ Chrome/Edge: YouTube · YouTube Music · Spotify Web
               </div>
             </div>
           </button>
@@ -508,17 +566,21 @@ export function ExternalAudioModal({
         )}
 
         {/* Honest Platform Note */}
-        <div className="text-[11px] text-slate-400 leading-relaxed border-t border-[#1e2733] pt-2.5 space-y-1">
-          <div className="font-bold text-slate-300">วิธีใช้งานให้เสียงปรับตามมือทันที:</div>
+        <div className="text-[11px] text-slate-400 leading-relaxed border-t border-[#1e2733] pt-2.5 space-y-1.5">
+          <div className="font-bold text-slate-300">เปิด YouTube Music / Spotify พื้นหลังบนมือถือแล้วปรับ EQ ได้ไหม?</div>
           <p>
-            • <strong className="text-slate-200">คอมพิวเตอร์ (Chrome/Edge):</strong> เปิด YouTube / YouTube Premium / Spotify Web ไว้อีกแท็บ → กดปุ่ม <strong className="text-cyan-300">จับเสียงแท็บ / หน้าจอระบบ</strong> → เลือกแท็บเพลงและติ๊กช่อง <strong className="text-slate-200">แชร์เสียงแท็บ</strong> จากนั้นสลับกลับมาเลื่อน EQ ได้เลย
+            • <strong className="text-emerald-300">ถ้าติดตั้งเป็น Android APK: ได้ครับ!</strong> โปรเจคนี้ฝังระบบ <strong className="text-slate-200">Android System-Wide EQ</strong> (Foreground Service + DynamicsProcessing + Equalizer + BassBoost + Virtualizer + Limiter) ไว้พร้อมแล้ว เปิดเพลงใน YouTube Music / YouTube Premium / Spotify เล่นพื้นหลัง แล้วเปิดแอปนี้กด <strong className="text-cyan-300">เปิดปรับเสียงทั้งเครื่อง</strong> เสียงจะปรับตามมือทันที
           </p>
           <p>
-            • <strong className="text-slate-200">มือถือ Android / iOS:</strong> ระบบปฏิบัติการจะไม่อนุญาตให้เว็บแอปดักฟังเสียงเบื้องหลังของแอป native (YouTube App / Spotify App) โดยตรง เพื่อปรับเสียงแบบดักข้ามแอปบนมือถือให้ใช้โหมด <strong className="text-amber-300">Line-In / AUX</strong> หรือบิลด์เป็น <strong className="text-cyan-300">Android APK</strong> ผ่าน GitHub Actions ครับ
+            • <strong className="text-amber-300">ถ้าเปิดผ่านเบราว์เซอร์ / PWA บนมือถือ: ไม่ได้ครับ</strong> เพราะระบบความปลอดภัยของ Android และ iOS ห้ามเว็บเบราว์เซอร์ดักหรือแก้เสียงพื้นหลังของแอปอื่นโดยตรง ต้องบิลด์เป็น Android APK ผ่าน GitHub Actions ก่อนครับ
+          </p>
+          <p>
+            • <strong className="text-slate-200">คอมพิวเตอร์ (Chrome/Edge):</strong> เปิด YouTube / Spotify Web ไว้อีกแท็บแล้วกด <strong className="text-cyan-300">จับเสียงแท็บ / หน้าจอระบบ</strong> ได้ทันที
           </p>
         </div>
       </div>
     </div>
   );
 }
+
 

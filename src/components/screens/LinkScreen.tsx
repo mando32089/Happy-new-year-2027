@@ -90,22 +90,22 @@ export function LinkScreen({
   };
 
   return (
-    <div className="h-full p-2 grid grid-cols-1 lg:grid-cols-2 gap-3 overflow-y-auto hw-scroll items-start">
+    <div className="h-full p-2 short:p-1.5 grid grid-cols-1 lg:grid-cols-2 short:grid-cols-2 gap-3 short:gap-2 overflow-y-auto hw-scroll items-start short:items-stretch">
       {/* Left: Preset Remember & Share */}
-      <div className="hw-panel relative rounded-xl p-5 flex flex-col gap-3">
+      <div className="hw-panel relative rounded-xl p-5 short:p-3 flex flex-col gap-3 short:gap-1.5">
         <ScrewCorners />
-        <div className="font-bold text-sm text-amber-400">พรีเซ็ต · จดจำ · แชร์</div>
-        <p className="text-xs text-slate-300 leading-relaxed">
+        <div className="font-bold text-sm short:text-xs text-amber-400">พรีเซ็ต · จดจำ · แชร์</div>
+        <p className="text-xs short:text-[10.5px] text-slate-300 leading-relaxed short:leading-snug">
           จดจำเสียงที่ปรับไว้ ส่งให้เพื่อนเป็น QR โค้ดหรือลิงก์ หรือนำเข้าพรีเซ็ตที่ได้รับมา โค้ดเดียวกันใช้ได้ทันทีเมื่อเปิดลิงก์ในเบราว์เซอร์
         </p>
 
-        <div className="text-sm font-bold text-slate-100">ตอนนี้: {activePresetName}</div>
+        <div className="text-sm short:text-xs font-bold text-slate-100">ตอนนี้: {activePresetName}</div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 short:gap-1.5">
           <button
             type="button"
             onClick={onSavePresetOpen}
-            className="hw-btn rounded-lg h-11 text-xs font-bold text-slate-100 cursor-pointer"
+            className="hw-btn rounded-lg h-11 short:h-8 text-xs short:text-[10.5px] font-bold text-slate-100 cursor-pointer"
           >
             + บันทึก
           </button>
@@ -115,7 +115,7 @@ export function LinkScreen({
               setShowQr((v) => !v);
               setShowImport(false);
             }}
-            className={`hw-btn rounded-lg h-11 text-xs font-bold cursor-pointer ${
+            className={`hw-btn rounded-lg h-11 short:h-8 text-xs short:text-[10.5px] font-bold cursor-pointer ${
               showQr ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-100'
             }`}
           >
@@ -128,7 +128,7 @@ export function LinkScreen({
               setShowQr(false);
               setImportError(null);
             }}
-            className={`hw-btn rounded-lg h-11 text-xs font-bold cursor-pointer ${
+            className={`hw-btn rounded-lg h-11 short:h-8 text-xs short:text-[10.5px] font-bold cursor-pointer ${
               showImport ? 'hw-btn-active-amber text-amber-200' : 'text-slate-100'
             }`}
           >
@@ -230,10 +230,10 @@ export function LinkScreen({
       </div>
 
       {/* Right: Share Control via Link */}
-      <div className="hw-panel relative rounded-xl p-5 flex flex-col gap-3">
+      <div className="hw-panel relative rounded-xl p-5 short:p-3 flex flex-col gap-3 short:gap-1.5">
         <ScrewCorners />
-        <div className="font-bold text-sm text-cyan-300">แชร์ควบคุม · Wi-Fi / LAN</div>
-        <ol className="text-xs text-slate-300 space-y-1.5 leading-relaxed list-decimal list-inside">
+        <div className="font-bold text-sm short:text-xs text-cyan-300">แชร์ควบคุม · Wi-Fi / LAN</div>
+        <ol className="text-xs short:text-[10.5px] text-slate-300 space-y-1.5 short:space-y-0.5 leading-relaxed short:leading-snug list-decimal list-inside">
           <li>เปิดลิงก์ที่สร้างด้านล่างบนมือถือ แท็บเล็ต หรือคอมพิวเตอร์อีกเครื่อง</li>
           <li>เบราว์เซอร์จะโหลดค่าตั้งค่า EQ และพรีเซ็ตชุดนี้ให้อัตโนมัติทันที</li>
           <li>ไม่ต้องติดตั้งแอพเพิ่ม ใช้งานได้ทุกอุปกรณ์ผ่านลิงก์เดียวกัน</li>
@@ -243,7 +243,7 @@ export function LinkScreen({
           type="button"
           aria-pressed={shareEnabled}
           onClick={() => setShareEnabled((v) => !v)}
-          className={`hw-btn rounded-lg h-12 px-4 flex items-center gap-3 text-sm font-bold cursor-pointer ${
+          className={`hw-btn rounded-lg h-12 short:h-9 px-4 flex items-center gap-3 text-sm short:text-xs font-bold cursor-pointer ${
             shareEnabled ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-100'
           }`}
         >

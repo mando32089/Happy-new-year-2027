@@ -35,7 +35,7 @@ function TransferCurve({
     const preY = Math.min(H, H - (tNorm * 0.4) * H);
     path = `M 0 ${H} L ${tx * 0.65} ${H} L ${tx} ${ty} L ${W} 0`;
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-24 rounded bg-[#0a0f15] border border-[#222c38]">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-24 short:h-10 rounded bg-[#0a0f15] border border-[#222c38]">
         <line x1="0" y1={H} x2={W} y2="0" stroke="#334155" strokeWidth="1" strokeDasharray="3 3" />
         <line x1={tx} y1="0" x2={tx} y2={H} stroke="#475569" strokeWidth="1" />
         <path d={path} fill="none" stroke={color} strokeWidth="2.4" />
@@ -48,7 +48,7 @@ function TransferCurve({
   path = `M 0 ${H} L ${tx} ${ty} L ${W} ${Math.max(0, endY)}`;
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-20 rounded bg-[#0a0f15] border border-[#222c38]">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-20 short:h-10 rounded bg-[#0a0f15] border border-[#222c38]">
       <line x1="0" y1={H} x2={W} y2="0" stroke="#334155" strokeWidth="1" strokeDasharray="3 3" />
       <line x1={tx} y1="0" x2={tx} y2={H} stroke="#475569" strokeWidth="1" />
       <path d={path} fill="none" stroke={color} strokeWidth="2.4" />
@@ -87,41 +87,41 @@ function BandModule({
 }) {
   const hex = ACCENT_HEX[color];
   return (
-    <div className={`hw-panel rounded-xl p-3 flex flex-col gap-2 min-w-[235px] flex-1 ${disabled ? 'opacity-55' : ''}`}>
-      <div className="font-display font-bold text-xs tracking-wider" style={{ color: hex }}>
+    <div className={`hw-panel rounded-xl p-3 short:p-1.5 flex flex-col gap-2 short:gap-1 min-w-[235px] short:min-w-[160px] flex-1 ${disabled ? 'opacity-55' : ''}`}>
+      <div className="font-display font-bold text-xs short:text-[9.5px] tracking-wider" style={{ color: hex }}>
         {title}
       </div>
       <TransferCurve thresh={band.thresh} ratio={band.ratio} color={hex} />
-      <div className="grid grid-cols-3 gap-y-3 gap-x-2 mt-1">
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-display text-slate-300">THRESH</span>
-          <RotaryKnob value={band.thresh} min={-60} max={0} step={1} size={56} color={color} label={`${title} Threshold`} disabled={locked} onChange={(thresh) => onBandChange({ thresh })} />
-          <span className="font-mono-tech text-[11px] font-semibold text-slate-100">{band.thresh} dB</span>
+      <div className="grid grid-cols-3 gap-y-3 short:gap-y-0.5 gap-x-2 short:gap-x-0.5 mt-1 short:mt-0.5">
+        <div className="flex flex-col items-center gap-0.5 short:gap-0">
+          <span className="text-[10px] short:text-[8.5px] font-display text-slate-300">THRESH</span>
+          <RotaryKnob value={band.thresh} min={-60} max={0} step={1} size={56} shortSize={36} color={color} label={`${title} Threshold`} disabled={locked} onChange={(thresh) => onBandChange({ thresh })} />
+          <span className="font-mono-tech text-[11px] short:text-[9px] font-semibold text-slate-100">{band.thresh} dB</span>
         </div>
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-display text-slate-300">RATIO</span>
-          <RotaryKnob value={band.ratio} min={1} max={12} step={0.1} size={56} color={color} label={`${title} Ratio`} disabled={locked} onChange={(ratio) => onBandChange({ ratio })} />
-          <span className="font-mono-tech text-[11px] font-semibold text-slate-100">{band.ratio.toFixed(1)}:1</span>
+        <div className="flex flex-col items-center gap-0.5 short:gap-0">
+          <span className="text-[10px] short:text-[8.5px] font-display text-slate-300">RATIO</span>
+          <RotaryKnob value={band.ratio} min={1} max={12} step={0.1} size={56} shortSize={36} color={color} label={`${title} Ratio`} disabled={locked} onChange={(ratio) => onBandChange({ ratio })} />
+          <span className="font-mono-tech text-[11px] short:text-[9px] font-semibold text-slate-100">{band.ratio.toFixed(1)}:1</span>
         </div>
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-display text-slate-300">GAIN</span>
-          <RotaryKnob value={band.gain} min={-12} max={12} step={0.5} size={56} color={color} label={`${title} Gain`} disabled={locked} onChange={(gain) => onBandChange({ gain })} />
-          <span className="font-mono-tech text-[11px] font-semibold text-slate-100">{band.gain >= 0 ? `+${band.gain.toFixed(1)}` : band.gain.toFixed(1)}</span>
+        <div className="flex flex-col items-center gap-0.5 short:gap-0">
+          <span className="text-[10px] short:text-[8.5px] font-display text-slate-300">GAIN</span>
+          <RotaryKnob value={band.gain} min={-12} max={12} step={0.5} size={56} shortSize={36} color={color} label={`${title} Gain`} disabled={locked} onChange={(gain) => onBandChange({ gain })} />
+          <span className="font-mono-tech text-[11px] short:text-[9px] font-semibold text-slate-100">{band.gain >= 0 ? `+${band.gain.toFixed(1)}` : band.gain.toFixed(1)}</span>
         </div>
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-display text-slate-300">ATTACK</span>
-          <RotaryKnob value={band.attack} min={1} max={150} step={1} size={56} color={color} label={`${title} Attack`} disabled={locked} onChange={(attack) => onBandChange({ attack })} />
-          <span className="font-mono-tech text-[11px] font-semibold text-slate-100">{Math.round(band.attack)} ms</span>
+        <div className="flex flex-col items-center gap-0.5 short:gap-0">
+          <span className="text-[10px] short:text-[8.5px] font-display text-slate-300">ATTACK</span>
+          <RotaryKnob value={band.attack} min={1} max={150} step={1} size={56} shortSize={36} color={color} label={`${title} Attack`} disabled={locked} onChange={(attack) => onBandChange({ attack })} />
+          <span className="font-mono-tech text-[11px] short:text-[9px] font-semibold text-slate-100">{Math.round(band.attack)} ms</span>
         </div>
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-display text-slate-300">RELEASE</span>
-          <RotaryKnob value={band.release} min={20} max={800} step={5} size={56} color={color} label={`${title} Release`} disabled={locked} onChange={(release) => onBandChange({ release })} />
-          <span className="font-mono-tech text-[11px] font-semibold text-slate-100">{Math.round(band.release)} ms</span>
+        <div className="flex flex-col items-center gap-0.5 short:gap-0">
+          <span className="text-[10px] short:text-[8.5px] font-display text-slate-300">RELEASE</span>
+          <RotaryKnob value={band.release} min={20} max={800} step={5} size={56} shortSize={36} color={color} label={`${title} Release`} disabled={locked} onChange={(release) => onBandChange({ release })} />
+          <span className="font-mono-tech text-[11px] short:text-[9px] font-semibold text-slate-100">{Math.round(band.release)} ms</span>
         </div>
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="text-[10px] font-display text-slate-300 whitespace-nowrap">{extraLabel}</span>
-          <RotaryKnob value={extraVal} min={extraMin} max={extraMax} step={extraStep} size={56} color="cyan" label={extraLabel} disabled={locked} onChange={onExtraChange} />
-          <span className="font-mono-tech text-[11px] font-semibold text-slate-100">
+        <div className="flex flex-col items-center gap-0.5 short:gap-0">
+          <span className="text-[10px] short:text-[8.5px] font-display text-slate-300 whitespace-nowrap">{extraLabel}</span>
+          <RotaryKnob value={extraVal} min={extraMin} max={extraMax} step={extraStep} size={56} shortSize={36} color="cyan" label={extraLabel} disabled={locked} onChange={onExtraChange} />
+          <span className="font-mono-tech text-[11px] short:text-[9px] font-semibold text-slate-100">
             {extraUnit === 'dB' ? (extraVal >= 0 ? `+${extraVal.toFixed(1)}` : extraVal.toFixed(1)) : `${Math.round(extraVal)} ${extraUnit}`}
           </span>
         </div>
@@ -132,14 +132,14 @@ function BandModule({
 
 export function DynScreen({ dyn, locked, onUpdateDyn, onApplyPreset }: DynScreenProps) {
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0">
+    <div className="flex flex-col h-full min-h-full gap-2 p-2 short:gap-1 short:p-1.5">
       {/* Sub-bar */}
       <div className="flex items-center gap-1.5 overflow-x-auto hw-scroll pb-0.5 shrink-0">
         <button
           type="button"
           onClick={() => onUpdateDyn({ gateOn: !dyn.gateOn })}
           aria-pressed={dyn.gateOn}
-          className={`hw-btn rounded-lg px-4 h-9 flex items-center gap-2 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`hw-btn rounded-lg px-4 h-9 short:h-7 flex items-center gap-2 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
             dyn.gateOn ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-200'
           }`}
         >
@@ -151,7 +151,7 @@ export function DynScreen({ dyn, locked, onUpdateDyn, onApplyPreset }: DynScreen
           type="button"
           onClick={() => onUpdateDyn({ compOn: !dyn.compOn })}
           aria-pressed={dyn.compOn}
-          className={`hw-btn rounded-lg px-4 h-9 flex items-center gap-2 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`hw-btn rounded-lg px-4 h-9 short:h-7 flex items-center gap-2 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
             dyn.compOn ? 'hw-btn-active-green text-emerald-200' : 'text-slate-200'
           }`}
         >
@@ -163,7 +163,7 @@ export function DynScreen({ dyn, locked, onUpdateDyn, onApplyPreset }: DynScreen
           type="button"
           onClick={() => onUpdateDyn({ limiterOn: !dyn.limiterOn })}
           aria-pressed={dyn.limiterOn}
-          className={`hw-btn rounded-lg px-4 h-9 flex items-center gap-2 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`hw-btn rounded-lg px-4 h-9 short:h-7 flex items-center gap-2 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 ${
             dyn.limiterOn ? 'hw-btn-active-red text-rose-200' : 'text-slate-200'
           }`}
         >
@@ -179,7 +179,7 @@ export function DynScreen({ dyn, locked, onUpdateDyn, onApplyPreset }: DynScreen
             type="button"
             onClick={() => onApplyPreset(p)}
             aria-pressed={dyn.preset === p}
-            className={`hw-btn rounded-lg px-4 h-9 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 flex-1 ${
+            className={`hw-btn rounded-lg px-4 h-9 short:h-7 text-xs font-display font-bold cursor-pointer whitespace-nowrap shrink-0 flex-1 ${
               dyn.preset === p ? 'hw-btn-active-amber text-amber-200' : 'text-slate-200'
             }`}
           >
@@ -189,25 +189,25 @@ export function DynScreen({ dyn, locked, onUpdateDyn, onApplyPreset }: DynScreen
       </div>
 
       {/* Dynamics Modules Row */}
-      <div className="flex-1 min-h-0 flex items-stretch gap-2 overflow-x-auto hw-scroll pb-1">
+      <div className="flex-1 flex items-stretch gap-2 short:gap-1.5 overflow-x-auto hw-scroll pb-2 short:pb-0.5">
         {/* Noise Gate */}
-        <div className={`hw-panel rounded-xl p-3 flex flex-col justify-between min-w-[210px] shrink-0 ${!dyn.gateOn ? 'opacity-65' : ''}`}>
+        <div className={`hw-panel rounded-xl p-3 short:p-1.5 flex flex-col justify-between min-w-[210px] short:min-w-[136px] shrink-0 ${!dyn.gateOn ? 'opacity-65' : ''}`}>
           <div>
-            <div className="font-display font-bold text-xs text-cyan-300 tracking-wide mb-2">
+            <div className="font-display font-bold text-xs short:text-[10px] text-cyan-300 tracking-wide mb-2 short:mb-1">
               เกต · ตัดเสียงซ่า
             </div>
             <TransferCurve thresh={dyn.gateThresh} ratio={dyn.gateRatio} color="#94a3b8" isGate />
           </div>
-          <div className="flex items-center justify-around gap-2 mt-2">
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[10px] font-display text-slate-300">THRESH</span>
-              <RotaryKnob value={dyn.gateThresh} min={-80} max={-10} step={1} size={68} color="cyan" label="Gate Threshold" disabled={locked} onChange={(gateThresh) => onUpdateDyn({ gateThresh })} />
-              <span className="font-mono-tech text-xs font-semibold text-slate-100">{dyn.gateThresh} dB</span>
+          <div className="flex items-center justify-around gap-2 mt-2 short:mt-1">
+            <div className="flex flex-col items-center gap-1 short:gap-0">
+              <span className="text-[10px] short:text-[9px] font-display text-slate-300">THRESH</span>
+              <RotaryKnob value={dyn.gateThresh} min={-80} max={-10} step={1} size={68} shortSize={44} color="cyan" label="Gate Threshold" disabled={locked} onChange={(gateThresh) => onUpdateDyn({ gateThresh })} />
+              <span className="font-mono-tech text-xs short:text-[10px] font-semibold text-slate-100">{dyn.gateThresh} dB</span>
             </div>
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[10px] font-display text-slate-300">RATIO</span>
-              <RotaryKnob value={dyn.gateRatio} min={1} max={10} step={0.1} size={68} color="cyan" label="Gate Ratio" disabled={locked} onChange={(gateRatio) => onUpdateDyn({ gateRatio })} />
-              <span className="font-mono-tech text-xs font-semibold text-slate-100">{dyn.gateRatio.toFixed(1)}:1</span>
+            <div className="flex flex-col items-center gap-1 short:gap-0">
+              <span className="text-[10px] short:text-[9px] font-display text-slate-300">RATIO</span>
+              <RotaryKnob value={dyn.gateRatio} min={1} max={10} step={0.1} size={68} shortSize={44} color="cyan" label="Gate Ratio" disabled={locked} onChange={(gateRatio) => onUpdateDyn({ gateRatio })} />
+              <span className="font-mono-tech text-xs short:text-[10px] font-semibold text-slate-100">{dyn.gateRatio.toFixed(1)}:1</span>
             </div>
           </div>
         </div>
@@ -264,23 +264,23 @@ export function DynScreen({ dyn, locked, onUpdateDyn, onApplyPreset }: DynScreen
         />
 
         {/* Brickwall Limiter */}
-        <div className={`hw-panel rounded-xl p-3 flex flex-col justify-between min-w-[165px] shrink-0 ${!dyn.limiterOn ? 'opacity-60' : ''}`}>
+        <div className={`hw-panel rounded-xl p-3 short:p-1.5 flex flex-col justify-between min-w-[165px] short:min-w-[132px] shrink-0 ${!dyn.limiterOn ? 'opacity-60' : ''}`}>
           <div>
-            <div className="font-display font-bold text-xs text-rose-400 tracking-wide mb-2">
+            <div className="font-display font-bold text-xs short:text-[10px] text-rose-400 tracking-wide mb-2 short:mb-1">
               LIMITER
             </div>
             <TransferCurve thresh={dyn.limiterCeilingDb} ratio={20} color="#f87171" isLimiter />
           </div>
-          <div className="flex flex-col items-center gap-3 mt-2">
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[10px] font-display text-slate-300">CEILING</span>
-              <RotaryKnob value={dyn.limiterCeilingDb} min={-12} max={0} step={0.1} size={66} color="red" label="Limiter Ceiling" disabled={locked} onChange={(limiterCeilingDb) => onUpdateDyn({ limiterCeilingDb })} />
-              <span className="font-mono-tech text-xs font-semibold text-rose-200">{dyn.limiterCeilingDb.toFixed(1)} dB</span>
+          <div className="flex flex-col short:flex-row items-center justify-around gap-3 short:gap-1 mt-2 short:mt-1">
+            <div className="flex flex-col items-center gap-1 short:gap-0">
+              <span className="text-[10px] short:text-[8.5px] font-display text-slate-300">CEILING</span>
+              <RotaryKnob value={dyn.limiterCeilingDb} min={-12} max={0} step={0.1} size={66} shortSize={42} color="red" label="Limiter Ceiling" disabled={locked} onChange={(limiterCeilingDb) => onUpdateDyn({ limiterCeilingDb })} />
+              <span className="font-mono-tech text-xs short:text-[10px] font-semibold text-rose-200">{dyn.limiterCeilingDb.toFixed(1)} dB</span>
             </div>
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[10px] font-display text-slate-300">RELEASE</span>
-              <RotaryKnob value={dyn.limiterReleaseMs} min={10} max={300} step={5} size={66} color="red" label="Limiter Release" disabled={locked} onChange={(limiterReleaseMs) => onUpdateDyn({ limiterReleaseMs })} />
-              <span className="font-mono-tech text-xs font-semibold text-slate-100">{Math.round(dyn.limiterReleaseMs)} ms</span>
+            <div className="flex flex-col items-center gap-1 short:gap-0">
+              <span className="text-[10px] short:text-[8.5px] font-display text-slate-300">RELEASE</span>
+              <RotaryKnob value={dyn.limiterReleaseMs} min={10} max={300} step={5} size={66} shortSize={42} color="red" label="Limiter Release" disabled={locked} onChange={(limiterReleaseMs) => onUpdateDyn({ limiterReleaseMs })} />
+              <span className="font-mono-tech text-xs short:text-[10px] font-semibold text-slate-100">{Math.round(dyn.limiterReleaseMs)} ms</span>
             </div>
           </div>
         </div>

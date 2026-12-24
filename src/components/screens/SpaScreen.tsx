@@ -42,11 +42,11 @@ export function SpaScreen({
         : `R ${Math.round(spa.balance * 100)}%`;
 
   return (
-    <div className="h-full p-2 grid grid-cols-2 lg:grid-cols-5 gap-2 overflow-y-auto hw-scroll">
+    <div className="h-full p-2 short:p-1.5 grid grid-cols-2 lg:grid-cols-5 short:grid-cols-5 gap-2 short:gap-1.5 overflow-y-auto hw-scroll">
       {/* 3D SURROUND */}
-      <div className="hw-panel relative rounded-xl p-4 flex flex-col items-center justify-between">
+      <div className="hw-panel relative rounded-xl p-4 short:p-2 flex flex-col items-center justify-between">
         <ScrewCorners />
-        <div className="font-display font-bold text-xs tracking-wider text-cyan-300">
+        <div className="font-display font-bold text-xs short:text-[10px] tracking-wider text-cyan-300">
           3D SURROUND
         </div>
         <RotaryKnob
@@ -56,21 +56,22 @@ export function SpaScreen({
           step={1}
           defaultValue={50}
           size={122}
+          shortSize={68}
           color="purple"
           label="3D Surround Depth"
           disabled={locked}
           onChange={(surroundPct) => onUpdateSpa({ surroundPct })}
         />
         <div className="text-center">
-          <div className="font-mono-tech text-sm font-bold text-slate-100">{Math.round(spa.surroundPct)}%</div>
-          <div className="text-[11px] text-slate-400 mt-1">เหมาะกับหูฟัง</div>
+          <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">{Math.round(spa.surroundPct)}%</div>
+          <div className="text-[11px] short:text-[9px] text-slate-400 mt-1 short:mt-0">เหมาะกับหูฟัง</div>
         </div>
         <button
           type="button"
           disabled={locked}
           aria-pressed={spa.surroundOn}
           onClick={() => onUpdateSpa({ surroundOn: !spa.surroundOn })}
-          className={`hw-btn w-full h-10 rounded-lg flex items-center justify-center gap-2 text-xs font-bold cursor-pointer ${
+          className={`hw-btn w-full h-10 short:h-7 rounded-lg flex items-center justify-center gap-2 text-xs short:text-[10px] font-bold cursor-pointer ${
             spa.surroundOn ? 'hw-btn-active-purple text-purple-200' : 'text-slate-200'
           }`}
         >
@@ -80,9 +81,9 @@ export function SpaScreen({
       </div>
 
       {/* BALANCE */}
-      <div className="hw-panel relative rounded-xl p-4 flex flex-col items-center justify-between">
+      <div className="hw-panel relative rounded-xl p-4 short:p-2 flex flex-col items-center justify-between">
         <ScrewCorners />
-        <div className="font-display font-bold text-xs tracking-wider text-cyan-300">
+        <div className="font-display font-bold text-xs short:text-[10px] tracking-wider text-cyan-300">
           BALANCE
         </div>
         <RotaryKnob
@@ -93,28 +94,29 @@ export function SpaScreen({
           defaultValue={0}
           bipolar
           size={122}
+          shortSize={68}
           color="amber"
           label="Stereo Balance"
           disabled={locked}
           onChange={(balance) => onUpdateSpa({ balance, imageX: balance })}
         />
         <div className="text-center">
-          <div className="font-mono-tech text-sm font-bold text-slate-100">{balLabel}</div>
-          <div className="text-[11px] text-slate-400 mt-1">แตะสองครั้ง = กลาง</div>
+          <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">{balLabel}</div>
+          <div className="text-[11px] short:text-[9px] text-slate-400 mt-1 short:mt-0">แตะสองครั้ง = กลาง</div>
         </div>
         <button
           type="button"
           disabled={locked}
           onClick={() => onUpdateSpa({ balance: 0, imageX: 0 })}
-          className="hw-btn w-full h-10 rounded-lg text-xs font-bold text-slate-100 cursor-pointer"
+          className="hw-btn w-full h-10 short:h-7 rounded-lg text-xs short:text-[10px] font-bold text-slate-100 cursor-pointer"
         >
           กลาง
         </button>
       </div>
 
       {/* STEREO IMAGE Interactive Soundstage */}
-      <div className="hw-panel relative rounded-xl p-3 flex flex-col items-center justify-between col-span-2 lg:col-span-1">
-        <div className="font-display font-bold text-xs tracking-wider text-slate-200">
+      <div className="hw-panel relative rounded-xl p-3 short:p-2 flex flex-col items-center justify-between col-span-2 lg:col-span-1 short:col-span-1 min-h-0">
+        <div className="font-display font-bold text-xs short:text-[10px] tracking-wider text-slate-200">
           STEREO IMAGE
         </div>
         <div
@@ -128,7 +130,7 @@ export function SpaScreen({
           onPointerUp={() => {
             dragging.current = false;
           }}
-          className="relative w-full flex-1 min-h-[200px] my-2 rounded-lg bg-[#0a0f15] border border-[#222d3a] overflow-hidden cursor-crosshair select-none touch-none"
+          className="relative w-full flex-1 min-h-[200px] short:min-h-0 my-2 short:my-1 rounded-lg bg-[#0a0f15] border border-[#222d3a] overflow-hidden cursor-crosshair select-none touch-none"
         >
           {/* Sound wave arcs */}
           <svg viewBox="0 0 200 220" className="w-full h-full pointer-events-none">
@@ -178,9 +180,9 @@ export function SpaScreen({
       </div>
 
       {/* L VOL */}
-      <div className="hw-panel relative rounded-xl p-4 flex flex-col items-center justify-between">
+      <div className="hw-panel relative rounded-xl p-4 short:p-2 flex flex-col items-center justify-between">
         <ScrewCorners />
-        <div className="font-display font-bold text-xs tracking-wider text-cyan-300">
+        <div className="font-display font-bold text-xs short:text-[10px] tracking-wider text-cyan-300">
           L VOL
         </div>
         <RotaryKnob
@@ -190,20 +192,21 @@ export function SpaScreen({
           step={0.5}
           defaultValue={0}
           size={122}
+          shortSize={68}
           color="cyan"
           label="Spatial Left Volume"
           disabled={locked}
           onChange={(lVolDb) => onUpdateSpa({ lVolDb })}
         />
         <div className="text-center">
-          <div className="font-mono-tech text-sm font-bold text-slate-100">{formatDb(spa.lVolDb)} dB</div>
-          <div className="text-[11px] text-slate-400 mt-1">ช่องซ้าย</div>
+          <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">{formatDb(spa.lVolDb)} dB</div>
+          <div className="text-[11px] short:text-[9px] text-slate-400 mt-1 short:mt-0">ช่องซ้าย</div>
         </div>
         <button
           type="button"
           onClick={() => onToggleTestSignal('LEFT')}
           aria-pressed={activeTestSignal === 'LEFT'}
-          className={`hw-btn w-full h-10 rounded-lg flex items-center justify-center gap-2 text-xs font-display font-bold cursor-pointer ${
+          className={`hw-btn w-full h-10 short:h-7 rounded-lg flex items-center justify-center gap-2 text-xs short:text-[10px] font-display font-bold cursor-pointer ${
             activeTestSignal === 'LEFT' ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-100'
           }`}
         >
@@ -213,9 +216,9 @@ export function SpaScreen({
       </div>
 
       {/* R VOL */}
-      <div className="hw-panel relative rounded-xl p-4 flex flex-col items-center justify-between">
+      <div className="hw-panel relative rounded-xl p-4 short:p-2 flex flex-col items-center justify-between">
         <ScrewCorners />
-        <div className="font-display font-bold text-xs tracking-wider text-cyan-300">
+        <div className="font-display font-bold text-xs short:text-[10px] tracking-wider text-cyan-300">
           R VOL
         </div>
         <RotaryKnob
@@ -225,20 +228,21 @@ export function SpaScreen({
           step={0.5}
           defaultValue={0}
           size={122}
+          shortSize={68}
           color="amber"
           label="Spatial Right Volume"
           disabled={locked}
           onChange={(rVolDb) => onUpdateSpa({ rVolDb })}
         />
         <div className="text-center">
-          <div className="font-mono-tech text-sm font-bold text-slate-100">{formatDb(spa.rVolDb)} dB</div>
-          <div className="text-[11px] text-slate-400 mt-1">ช่องขวา</div>
+          <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">{formatDb(spa.rVolDb)} dB</div>
+          <div className="text-[11px] short:text-[9px] text-slate-400 mt-1 short:mt-0">ช่องขวา</div>
         </div>
         <button
           type="button"
           onClick={() => onToggleTestSignal('RIGHT')}
           aria-pressed={activeTestSignal === 'RIGHT'}
-          className={`hw-btn w-full h-10 rounded-lg flex items-center justify-center gap-2 text-xs font-display font-bold cursor-pointer ${
+          className={`hw-btn w-full h-10 short:h-7 rounded-lg flex items-center justify-center gap-2 text-xs short:text-[10px] font-display font-bold cursor-pointer ${
             activeTestSignal === 'RIGHT' ? 'hw-btn-active-amber text-amber-200' : 'text-slate-100'
           }`}
         >

@@ -42,8 +42,11 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Configure microphone and audio permissions
+      - name: Install native Android System-Wide EQ plugin & configure permissions
         run: |
+          mkdir -p android/app/src/main/java/com/eqmaster/pro
+          cp android-native/java/com/eqmaster/pro/*.java android/app/src/main/java/com/eqmaster/pro/
+          ls -la android/app/src/main/java/com/eqmaster/pro/
           python3 - <<'PY'
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
@@ -51,6 +54,10 @@ jobs:
           perms = [
               '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
               '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-permission android:name="android.permission.WAKE_LOCK" />',
           ]
           missing = [p for p in perms if p not in text]
           if missing:
@@ -59,8 +66,18 @@ jobs:
                   '<uses-permission android:name="android.permission.INTERNET" />\n    ' + "\n    ".join(missing),
                   1,
               )
-              manifest.write_text(text, encoding="utf-8")
-          print("Updated AndroidManifest.xml successfully")
+
+          service_tag = (
+              '        <service\n'
+              '            android:name=".SystemEqService"\n'
+              '            android:exported="false"\n'
+              '            android:foregroundServiceType="mediaPlayback" />\n'
+          )
+          if 'android:name=".SystemEqService"' not in text:
+              text = text.replace('</application>', service_tag + '    </application>', 1)
+
+          manifest.write_text(text, encoding="utf-8")
+          print("Updated AndroidManifest.xml with SystemEqService successfully")
           PY
 
       - name: Compile Debug APK

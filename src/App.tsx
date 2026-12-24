@@ -33,6 +33,14 @@ import {
   createDefaultProfile,
 } from './audio/presets';
 import { DEMO_TRACKS, dspEngine } from './audio/dspEngine';
+import {
+  getNativeSystemEqStatus,
+  isNativeAndroidEqAvailable,
+  openAndroidAppSettings,
+  startNativeSystemEq,
+  stopNativeSystemEq,
+  syncNativeSystemEqSettings,
+} from './audio/nativeSystemEq';
 import { ConsoleHeader } from './components/ConsoleHeader';
 import { MixScreen } from './components/screens/MixScreen';
 import { EqScreen } from './components/screens/EqScreen';
@@ -159,6 +167,10 @@ export default function App() {
   const [extLabel, setExtLabel] = useState('');
   const [extError, setExtError] = useState<string | null>(null);
   const [extBusy, setExtBusy] = useState(false);
+  const [nativeAvailable] = useState<boolean>(() => isNativeAndroidEqAvailable());
+  const [nativeActive, setNativeActive] = useState(false);
+  const [nativeMode, setNativeMode] = useState('');
+  const [nativeSessions, setNativeSessions] = useState(0);
   const [sleepEndTs, setSleepEndTs] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
 
@@ -205,11 +217,47 @@ export default function App() {
     }
   }, [showToast]);
 
-  // Sync settings to real-time Web Audio DSP Engine
+  // Sync settings to real-time Web Audio DSP Engine + Android Native System EQ (when inside APK)
   useEffect(() => {
     const effectiveDspOn = state.dspOn && !isAuditioningDry;
     dspEngine.applySettings(effectiveDspOn, state.superDspOn, state.profile, state.adv.antiClipOn);
-  }, [state.dspOn, state.superDspOn, state.profile, state.adv.antiClipOn, isAuditioningDry]);
+    if (nativeAvailable) {
+      void syncNativeSystemEqSettings(
+        effectiveDspOn,
+        state.superDspOn,
+        state.profile,
+        state.adv.antiClipOn,
+      );
+    }
+  }, [state.dspOn, state.superDspOn, state.profile, state.adv.antiClipOn, isAuditioningDry, nativeAvailable]);
+
+  // Restore running Android SystemEq status when returning from YouTube Music / Spotify
+  useEffect(() => {
+    if (!nativeAvailable) return;
+    let alive = true;
+    const refresh = async () => {
+      const status = await getNativeSystemEqStatus();
+      if (!alive || !status) return;
+      setNativeActive(status.running);
+      setNativeMode(status.mode);
+      setNativeSessions(status.activeSessions);
+      if (status.running) {
+        setExtActive(true);
+        setExtLabel('ระบบทั้งเครื่อง (Android System EQ)');
+      }
+    };
+    void refresh();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        void refresh();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [nativeAvailable]);
 
   useEffect(() => {
     dspEngine.applyKtvSettings(state.ktv, state.adv.antiFeedbackGlobal, state.profile.mix.mic);
@@ -674,11 +722,44 @@ export default function App() {
 
   const handleStopExternalCapture = useCallback(() => {
     dspEngine.stopExternalCapture();
+    if (nativeAvailable) {
+      void stopNativeSystemEq();
+    }
+    setNativeActive(false);
+    setNativeSessions(0);
     setExtActive(false);
     setExtLabel('');
     setExtError(null);
-    showToast('ปิดการรับเสียงจากแอปภายนอกแล้ว');
-  }, [showToast]);
+    showToast('ปิดการปรับเสียงแอปภายนอกแล้ว');
+  }, [nativeAvailable, showToast]);
+
+  const handleStartNativeSystemEq = useCallback(async () => {
+    if (!extAccepted) {
+      setExtError('กรุณาติ๊กยอมรับและอนุญาตสิทธิ์ก่อนเปิดระบบปรับเสียงทั้งเครื่องครับ');
+      return;
+    }
+    setExtBusy(true);
+    setExtError(null);
+    const res = await startNativeSystemEq();
+    setExtBusy(false);
+    if (!res.running) {
+      setNativeActive(false);
+      setExtError(res.error ?? 'ไม่สามารถเปิด Android System EQ ได้');
+      return;
+    }
+    setNativeActive(true);
+    setNativeMode(res.mode);
+    setNativeSessions(res.activeSessions);
+    setExtActive(true);
+    setExtLabel('ระบบทั้งเครื่อง (Android System EQ)');
+    setState((prev) => ({ ...prev, dspOn: true }));
+    void syncNativeSystemEqSettings(true, state.superDspOn, state.profile, state.adv.antiClipOn);
+    showToast('เปิด Android System EQ แล้ว · สลับไปเปิด YouTube Music / Spotify ได้เลย');
+  }, [extAccepted, showToast, state.adv.antiClipOn, state.profile, state.superDspOn]);
+
+  const handleOpenAndroidSettings = useCallback(() => {
+    void openAndroidAppSettings();
+  }, []);
 
   const handleStartExternalCapture = useCallback(
     async (mode: 'display' | 'input') => {
@@ -780,7 +861,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 min-h-0 overflow-hidden relative bg-[#080b10]">
+      <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden hw-scroll relative bg-[#080b10]">
         {activeTab === 'MIX' && (
           <MixScreen
             profile={state.profile}
@@ -1271,12 +1352,18 @@ export default function App() {
         extError={extError}
         extAccepted={extAccepted}
         extBusy={extBusy}
+        nativeAvailable={nativeAvailable}
+        nativeActive={nativeActive}
+        nativeMode={nativeMode}
+        nativeSessions={nativeSessions}
         meters={meters}
         onAcceptChange={(accepted) => {
           setExtAccepted(accepted);
           if (accepted) setExtError(null);
         }}
         onStartCapture={handleStartExternalCapture}
+        onStartNativeSystemEq={handleStartNativeSystemEq}
+        onOpenAndroidSettings={handleOpenAndroidSettings}
         onStopCapture={handleStopExternalCapture}
         onClose={() => setExtModalOpen(false)}
       />

@@ -19,6 +19,7 @@ import {
   resampleCurve,
 } from './dspMath';
 import { BUILTIN_PRESETS, createDefaultProfile, EQ_FREQUENCIES } from './presets';
+import { buildNativeSystemEqPayload } from './nativeSystemEq';
 
 test('clampFinite prevents NaN, Infinity, and out-of-range values', () => {
   assert.equal(clampFinite(NaN, -15, 15, 0), 0);
@@ -133,3 +134,27 @@ test('formatting helpers handle edge values safely', () => {
   assert.equal(formatTime(NaN), '-:--');
   assert.equal(msToCm(1), 34.3);
 });
+
+test('buildNativeSystemEqPayload produces clamped 10-band Android DSP values', () => {
+  const p = createDefaultProfile();
+  p.mix.lowTrimDb = 6;
+  p.mix.highTrimDb = -3;
+  p.mix.main = 0;
+  p.fx.bassBoostOn = true;
+  p.fx.bassBoostPct = 80;
+  p.spa.surroundOn = true;
+  p.spa.surroundPct = 50;
+
+  const payload = buildNativeSystemEqPayload(true, false, p, true);
+  assert.equal(payload.enabled, true);
+  assert.equal(payload.bands10Db.length, 10);
+  assert.equal(payload.bands10Db.every((v) => v >= -15 && v <= 15), true);
+  assert.equal(payload.preGainDb, -18);
+  assert.equal(payload.bassStrength > 0 && payload.bassStrength <= 1000, true);
+  assert.equal(payload.virtualizerStrength > 0 && payload.virtualizerStrength <= 1000, true);
+  assert.equal(payload.limiterEnabled, true);
+
+  const bypass = buildNativeSystemEqPayload(false, false, p, false);
+  assert.equal(bypass.enabled, false);
+});
+

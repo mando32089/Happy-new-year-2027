@@ -157,22 +157,22 @@ export function ConsoleHeader({
   } · FRAME ${LATENCY_MS[latencyMode]}`;
 
   return (
-    <header className="w-full shrink-0 px-2 pt-2 pb-1.5 flex flex-col gap-1.5 bg-[#06080b] border-b border-[#18202a]">
+    <header className="w-full shrink-0 px-2 pt-1.5 pb-1 short:pt-1 short:pb-0.5 flex flex-col gap-1 short:gap-0.5 bg-[#06080b] border-b border-[#18202a]">
       {/* Row 1: Brand + LCD Status + DSP Switches */}
       <div className="flex items-stretch justify-between gap-1.5 min-w-0">
         {/* Brand Module */}
-        <div className="hw-panel rounded-lg px-2.5 py-1.5 flex flex-col justify-center shrink-0 border-[#2e3a4a]">
+        <div className="hw-panel rounded-lg px-2.5 py-1 short:px-2 short:py-0.5 flex flex-col justify-center shrink-0 border-[#2e3a4a]">
           <div className="flex items-center gap-2">
-            <span className="w-[2px] h-6 rounded-full bg-cyan-400/90" aria-hidden="true" />
+            <span className="w-[2px] h-5 short:h-4 rounded-full bg-cyan-400/90" aria-hidden="true" />
             <div className="leading-none">
-              <div className="text-[9px] font-display font-semibold tracking-wider text-slate-300 uppercase">
+              <div className="text-[9px] short:text-[7.5px] font-display font-semibold tracking-wider text-slate-300 uppercase">
                 DIGITAL SOUND CONSOLE
               </div>
               <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="font-display font-bold text-base sm:text-lg tracking-tight text-cyan-300 whitespace-nowrap">
+                <span className="font-display font-bold text-base sm:text-lg short:text-sm tracking-tight text-cyan-300 whitespace-nowrap">
                   EQ Master
                 </span>
-                <span className="font-display font-bold text-sm sm:text-base text-amber-400 whitespace-nowrap">
+                <span className="font-display font-bold text-sm sm:text-base short:text-xs text-amber-400 whitespace-nowrap">
                   PRO
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1 ml-1" aria-hidden="true">
@@ -194,20 +194,20 @@ export function ConsoleHeader({
         </div>
 
         {/* LCD Telemetry Readout (hidden on very narrow phones so DSP/Install buttons never clip) */}
-        <div className="hw-panel-deep rounded-lg hidden sm:flex flex-1 min-w-0 px-2.5 py-1 flex-col justify-center overflow-hidden">
-          <div className="flex items-center gap-2 text-[10px] font-mono-tech text-amber-300/90 whitespace-nowrap overflow-hidden">
-            <span className="inline-flex items-center gap-1">
+        <div className="hw-panel-deep rounded-lg hidden sm:flex flex-1 min-w-0 px-2.5 py-1 short:py-0.5 flex-col justify-center overflow-hidden">
+          <div className="flex items-center gap-2 text-[10px] short:text-[9px] font-mono-tech text-amber-300/90 whitespace-nowrap overflow-hidden">
+            <span className="inline-flex items-center gap-1 shrink-0">
               <Volume2 className="w-3 h-3 text-amber-400 shrink-0" />
               <span>{dspOn ? 'DSP ON' : 'DSP OFF'}</span>
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="truncate">{OUTPUT_LABEL[outputDevice]}</span>
+            <span aria-hidden="true" className="hidden xl:inline">·</span>
+            <span className="hidden xl:inline truncate">{OUTPUT_LABEL[outputDevice]}</span>
             <span aria-hidden="true" className="hidden md:inline">·</span>
-            <span className="hidden md:inline">≈ {LATENCY_MS[latencyMode]}</span>
+            <span className="hidden md:inline shrink-0">≈ {LATENCY_MS[latencyMode]}</span>
             <span aria-hidden="true" className="hidden sm:inline">·</span>
-            <span className="hidden sm:inline">OUT {outText}</span>
+            <span className="hidden sm:inline shrink-0">OUT {outText}</span>
             <span aria-hidden="true" className="hidden lg:inline">·</span>
-            <span className="hidden lg:inline text-amber-200">{clock}</span>
+            <span className="hidden lg:inline text-amber-200 shrink-0">{clock}</span>
             {locked && (
               <>
                 <span aria-hidden="true">·</span>
@@ -215,9 +215,9 @@ export function ConsoleHeader({
               </>
             )}
           </div>
-          <div className="relative overflow-hidden h-5 flex items-center mt-0.5">
+          <div className="relative overflow-hidden h-5 short:h-3.5 flex items-center mt-0.5 short:mt-0">
             <div
-              className={`font-mono-tech text-[12px] sm:text-[13px] font-semibold tracking-[0.12em] whitespace-nowrap lcd-marquee ${
+              className={`font-mono-tech text-[12px] sm:text-[13px] short:text-[10px] font-semibold tracking-[0.12em] whitespace-nowrap lcd-marquee ${
                 dspOn ? 'text-emerald-400 drop-shadow-[0_0_6px_rgba(52,211,153,0.4)]' : 'text-rose-400 drop-shadow-[0_0_6px_rgba(248,113,113,0.35)]'
               }`}
             >
@@ -231,7 +231,7 @@ export function ConsoleHeader({
           type="button"
           onClick={onToggleDsp}
           aria-pressed={dspOn}
-          className={`rounded-lg px-2.5 sm:px-4 py-1.5 flex items-center gap-2 shrink-0 font-display font-bold text-xs sm:text-sm tracking-wide cursor-pointer whitespace-nowrap ${
+          className={`rounded-lg px-2.5 sm:px-4 py-1.5 short:py-0.5 short:px-2.5 flex items-center gap-2 shrink-0 font-display font-bold text-xs sm:text-sm short:text-[11px] tracking-wide cursor-pointer whitespace-nowrap ${
             dspOn ? 'hw-btn hw-btn-active-cyan text-cyan-200' : 'hw-btn text-slate-200'
           }`}
         >
@@ -244,7 +244,7 @@ export function ConsoleHeader({
           type="button"
           onClick={onToggleSuperDsp}
           aria-pressed={superDspOn}
-          className={`rounded-lg px-2.5 sm:px-4 py-1.5 flex items-center gap-2 shrink-0 font-display font-bold text-xs sm:text-sm tracking-wide cursor-pointer whitespace-nowrap ${
+          className={`rounded-lg px-2.5 sm:px-4 py-1.5 short:py-0.5 short:px-2.5 flex items-center gap-2 shrink-0 font-display font-bold text-xs sm:text-sm short:text-[11px] tracking-wide cursor-pointer whitespace-nowrap ${
             superDspOn ? 'hw-btn hw-btn-active-amber text-amber-200' : 'hw-btn text-slate-200'
           }`}
         >
@@ -259,7 +259,7 @@ export function ConsoleHeader({
           onClick={onToggleExt}
           aria-pressed={extActive}
           title="รับเสียงจากแอปภายนอก (YouTube · Spotify · Line-In)"
-          className={`hidden sm:flex rounded-lg px-2 sm:px-3 py-1.5 items-center gap-1.5 shrink-0 font-display font-bold text-xs sm:text-sm tracking-wide cursor-pointer whitespace-nowrap ${
+          className={`hidden sm:flex rounded-lg px-2 sm:px-3 py-1.5 short:py-0.5 short:px-2.5 items-center gap-1.5 shrink-0 font-display font-bold text-xs sm:text-sm short:text-[11px] tracking-wide cursor-pointer whitespace-nowrap ${
             extActive ? 'hw-btn hw-btn-active-green text-emerald-200' : 'hw-btn text-slate-200'
           }`}
         >
@@ -308,16 +308,16 @@ export function ConsoleHeader({
               type="button"
               onClick={() => onSelectTab(tab.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`hw-btn relative rounded-md px-1.5 py-1 min-w-[44px] flex-1 h-[42px] flex flex-col items-center justify-center gap-0.5 shrink-0 cursor-pointer transition-colors ${borderAccent} ${extraGap}`}
+              className={`hw-btn relative rounded-md px-1.5 py-1 short:py-0.5 min-w-[44px] short:min-w-[38px] flex-1 h-[42px] short:h-[32px] flex flex-col items-center justify-center gap-0.5 short:gap-0 shrink-0 cursor-pointer transition-colors ${borderAccent} ${extraGap}`}
             >
               {dotColor && (
                 <span className="absolute top-[3px] right-[3px]">
                   <LedDot on color={dotColor} size="xs" />
                 </span>
               )}
-              <Icon className={`w-[16px] h-[16px] ${iconColor}`} />
+              <Icon className={`w-[16px] h-[16px] short:w-[13px] short:h-[13px] ${iconColor}`} />
               <span
-                className={`text-[9px] font-display font-semibold leading-none tracking-wide ${
+                className={`text-[9px] short:text-[8px] font-display font-semibold leading-none tracking-wide ${
                   isActive
                     ? 'text-rose-200'
                     : tab.tint === 'amber'

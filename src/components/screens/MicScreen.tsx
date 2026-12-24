@@ -83,14 +83,14 @@ export function MicScreen({
   const hasCurve = autoTuneCurve.some((v) => Math.abs(v) > 0.05);
 
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0">
+    <div className="flex flex-col h-full min-h-full gap-2 p-2 pb-4 short:gap-1 short:p-1.5 short:pb-1.5">
       {/* Toolbar */}
       <div className="flex items-center gap-1.5 overflow-x-auto hw-scroll pb-0.5 shrink-0">
         <button
           type="button"
           onClick={onToggleMic}
           aria-pressed={micOn}
-          className={`hw-btn rounded-lg px-5 h-10 flex items-center gap-2 text-xs font-display font-bold cursor-pointer shrink-0 flex-1 ${
+          className={`hw-btn rounded-lg px-5 h-10 short:h-7 short:px-3 short:text-[11px] flex items-center gap-2 text-xs font-display font-bold cursor-pointer shrink-0 flex-1 ${
             micOn ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-100'
           }`}
         >
@@ -102,7 +102,7 @@ export function MicScreen({
           type="button"
           onClick={onTogglePinkNoise}
           aria-pressed={activeTestSignal === 'PINK'}
-          className={`hw-btn rounded-lg px-5 h-10 flex items-center gap-2 text-xs font-display font-bold cursor-pointer shrink-0 flex-1 ${
+          className={`hw-btn rounded-lg px-5 h-10 short:h-7 short:px-3 short:text-[11px] flex items-center gap-2 text-xs font-display font-bold cursor-pointer shrink-0 flex-1 ${
             activeTestSignal === 'PINK' ? 'hw-btn-active-amber text-amber-200' : 'text-slate-100'
           }`}
         >
@@ -114,7 +114,7 @@ export function MicScreen({
           type="button"
           onClick={startAutoTune}
           disabled={tuning}
-          className={`hw-btn rounded-lg px-5 h-10 text-xs font-display font-bold cursor-pointer shrink-0 flex-1 ${
+          className={`hw-btn rounded-lg px-5 h-10 short:h-7 short:px-3 short:text-[11px] text-xs font-display font-bold cursor-pointer shrink-0 flex-1 ${
             tuning ? 'hw-btn-active-amber text-amber-200' : 'text-slate-100'
           }`}
         >
@@ -125,7 +125,7 @@ export function MicScreen({
           type="button"
           onClick={onToggleApplyAutoTune}
           aria-pressed={autoTuneActive}
-          className={`hw-btn rounded-lg px-5 h-10 flex items-center gap-2 text-xs font-bold cursor-pointer shrink-0 flex-1 ${
+          className={`hw-btn rounded-lg px-5 h-10 short:h-7 short:px-3 short:text-[11px] flex items-center gap-2 text-xs font-bold cursor-pointer shrink-0 flex-1 ${
             autoTuneActive ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-100'
           }`}
         >
@@ -136,22 +136,22 @@ export function MicScreen({
         <button
           type="button"
           onClick={onClearAutoTune}
-          className="hw-btn rounded-lg px-5 h-10 text-xs font-bold text-slate-100 cursor-pointer shrink-0"
+          className="hw-btn rounded-lg px-5 h-10 short:h-7 short:px-3 short:text-[11px] text-xs font-bold text-slate-100 cursor-pointer shrink-0"
         >
           ล้างผล
         </button>
       </div>
 
       {/* Analyzer Display */}
-      <div className="hw-panel-deep rounded-xl flex-1 min-h-[200px] p-3 relative flex flex-col justify-between overflow-hidden">
-        <div className="text-center text-xs sm:text-sm font-semibold text-amber-400 z-10 mt-1">
+      <div className="hw-panel-deep rounded-xl flex-1 min-h-[175px] short:min-h-0 p-3 short:p-1.5 relative flex flex-col justify-between overflow-hidden">
+        <div className="text-center text-xs sm:text-sm short:text-[10px] font-semibold text-amber-400 z-10 mt-1 short:mt-0">
           {tuning
             ? `กำลังวิเคราะห์เสียงสะท้อนในห้อง (${progress}%) · กรุณาเงียบสักครู่`
             : 'AUTO TUNE จะเปิดพิงค์นอยส์แล้วฟังด้วยไมค์ · ห้องต้องเงียบ ถือมือถือตรงจุดที่นั่งฟัง'}
         </div>
 
         {/* Grid + Live Spectrum + Compensation Curve */}
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full flex-1 my-1">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" className="w-full flex-1 min-h-0 my-1 short:my-0.5">
           {/* Horizontal grid lines */}
           {Array.from({ length: 12 }).map((_, i) => {
             const y = 14 + (i / 11) * (H - 36);
@@ -197,7 +197,7 @@ export function MicScreen({
         </svg>
 
         {/* Frequency Labels */}
-        <div className="flex justify-between text-[11px] font-mono-tech text-slate-300 px-3">
+        <div className="flex justify-between text-[11px] short:text-[9px] font-mono-tech text-slate-300 px-3">
           {LABELS.map((lbl) => (
             <span key={lbl}>{lbl}</span>
           ))}
@@ -206,13 +206,13 @@ export function MicScreen({
 
       {/* Footer */}
       <div className="flex items-center justify-between gap-2 shrink-0 px-1">
-        <span className="text-xs text-slate-300">
+        <span className="text-xs short:text-[10px] text-slate-300 truncate">
           เส้นชมพู = ค่าชดเชยที่ใช้อยู่ {hasCurve ? (autoTuneActive ? '(เปิดใช้งาน)' : '(ปิดอยู่)') : '(ยังไม่ได้จูน)'}
         </span>
         <button
           type="button"
           onClick={onOpenEarTune}
-          className="hw-btn rounded-lg px-5 h-10 text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap"
+          className="hw-btn rounded-lg px-5 h-10 short:h-7 short:px-3 short:text-[11px] text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap"
         >
           👂 จูนตามหู ▸
         </button>

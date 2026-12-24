@@ -118,14 +118,14 @@ export function ParScreen({
   const gridDbs = [20, 10, 0, -10, -20];
 
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0">
+    <div className="flex flex-col h-full min-h-full gap-2 p-2 short:gap-1 short:p-1.5">
       {/* Top Toolbar */}
       <div className="flex items-center gap-1.5 overflow-x-auto hw-scroll pb-0.5 shrink-0">
         <button
           type="button"
           onClick={onToggleParam}
           aria-pressed={paramOn}
-          className={`hw-btn rounded-lg px-4 h-10 flex items-center gap-2 font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`hw-btn rounded-lg px-4 h-10 short:h-8 flex items-center gap-2 font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap shrink-0 ${
             paramOn ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-300'
           }`}
         >
@@ -134,7 +134,7 @@ export function ParScreen({
         </button>
 
         {/* Point selector */}
-        <label className="hw-btn rounded-lg px-3 h-10 flex items-center gap-1.5 text-xs font-display font-bold text-slate-100 cursor-pointer shrink-0">
+        <label className="hw-btn rounded-lg px-3 h-10 short:h-8 flex items-center gap-1.5 text-xs font-display font-bold text-slate-100 cursor-pointer shrink-0">
           <span className="text-slate-400">▸</span>
           <select
             aria-label="เลือกจุด Parametric"
@@ -151,7 +151,7 @@ export function ParScreen({
         </label>
 
         {/* Filter Type selector */}
-        <label className="hw-btn rounded-lg px-3 h-10 flex items-center gap-1.5 text-xs font-display font-bold text-slate-100 cursor-pointer shrink-0">
+        <label className="hw-btn rounded-lg px-3 h-10 short:h-8 flex items-center gap-1.5 text-xs font-display font-bold text-slate-100 cursor-pointer shrink-0">
           <span className="text-slate-400">▸</span>
           <select
             aria-label="ชนิดฟิลเตอร์"
@@ -172,7 +172,7 @@ export function ParScreen({
           type="button"
           onClick={addPoint}
           disabled={locked || points.length >= 8}
-          className="hw-btn rounded-lg px-4 h-10 text-xs font-display font-bold text-slate-100 cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 flex-1"
+          className="hw-btn rounded-lg px-4 h-10 short:h-8 text-xs font-display font-bold text-slate-100 cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 flex-1"
         >
           + Point
         </button>
@@ -181,7 +181,7 @@ export function ParScreen({
           type="button"
           onClick={removePoint}
           disabled={locked || points.length <= 1}
-          className="hw-btn rounded-lg px-4 h-10 text-xs font-display font-bold text-slate-100 cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 flex-1"
+          className="hw-btn rounded-lg px-4 h-10 short:h-8 text-xs font-display font-bold text-slate-100 cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 flex-1"
         >
           - Point
         </button>
@@ -190,23 +190,24 @@ export function ParScreen({
           type="button"
           onClick={onResetPoints}
           disabled={locked}
-          className="hw-btn rounded-lg px-4 h-10 text-xs font-display font-bold text-slate-100 cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 flex-1"
+          className="hw-btn rounded-lg px-4 h-10 short:h-8 text-xs font-display font-bold text-slate-100 cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 flex-1"
         >
           Reset
         </button>
       </div>
 
       {/* Main Content: Curve Graph + 3 Knob Cards */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2">
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2 short:gap-1.5">
         {/* Curve Graph */}
-        <div className="hw-panel-deep rounded-xl flex-1 min-w-0 min-h-[220px] p-2 relative flex flex-col">
-          <div className="text-[11px] font-display font-bold text-amber-400 tracking-wide px-2 mb-1">
+        <div className="hw-panel-deep rounded-xl flex-1 min-w-0 min-h-[190px] short:min-h-0 p-2 short:p-1.5 relative flex flex-col">
+          <div className="text-[11px] short:text-[10px] font-display font-bold text-amber-400 tracking-wide px-2 mb-1 short:mb-0">
             EQ TARGET · {selected?.type ?? 'PEAK'} · dB
           </div>
           <svg
             ref={svgRef}
             viewBox={`0 0 ${W} ${H}`}
-            className="w-full h-full flex-1 select-none touch-none"
+            preserveAspectRatio="xMidYMid meet"
+            className="w-full h-full flex-1 min-h-0 select-none touch-none"
             onPointerMove={handleSvgPointerMove}
             onPointerUp={() => {
               draggingId.current = null;
@@ -323,28 +324,29 @@ export function ParScreen({
         </div>
 
         {/* Right 3 Knob Cards */}
-        <div className="flex lg:flex-col gap-2 lg:w-[320px] shrink-0">
+        <div className="flex flex-col sm:flex-row md:flex-col gap-2 short:gap-1.5 md:w-[270px] lg:w-[320px] shrink-0 min-h-0">
           {/* FREQUENCY */}
-          <div className="hw-panel rounded-xl px-3 py-2 flex-1 flex flex-col justify-between">
-            <div className="text-[11px] font-display font-bold text-slate-200 tracking-wide">
+          <div className="hw-panel rounded-xl px-3 py-2 short:px-2.5 short:py-1 flex-1 flex flex-col justify-between short:justify-center min-w-0">
+            <div className="text-[11px] short:text-[9px] font-display font-bold text-slate-200 tracking-wide leading-tight">
               FREQUENCY
             </div>
-            <div className="flex items-center gap-3 my-1">
+            <div className="flex items-center gap-2 my-1 short:my-0.5">
               <RotaryKnob
                 value={selected?.freq ?? 80}
                 min={20}
                 max={20000}
                 step={1}
                 defaultValue={1000}
-                size={88}
+                size={64}
+                shortSize={44}
                 color="cyan"
                 logScale
                 label="Parametric Frequency"
                 disabled={locked}
                 onChange={(freq) => updateSelected({ freq: Math.round(freq) })}
               />
-              <span className="text-xs font-display font-bold text-cyan-300">Hz</span>
-              <div className="hw-panel-deep flex-1 rounded-md py-1.5 px-2 text-center font-mono-tech text-sm font-bold text-cyan-300">
+              <span className="text-xs short:text-[10px] font-display font-bold text-cyan-300">Hz</span>
+              <div className="hw-panel-deep flex-1 rounded-md py-1.5 short:py-1 px-2 text-center font-mono-tech text-sm short:text-xs font-bold text-cyan-300">
                 {selected?.freq ?? 80}
               </div>
               <div className="flex gap-1">
@@ -352,7 +354,7 @@ export function ParScreen({
                   type="button"
                   disabled={locked}
                   onClick={() => updateSelected({ freq: Math.max(20, Math.round((selected?.freq ?? 80) * 0.9)) })}
-                  className="hw-btn w-8 h-9 rounded text-base font-bold text-slate-100 cursor-pointer"
+                  className="hw-btn w-8 h-9 short:w-7 short:h-7 rounded text-base short:text-sm font-bold text-slate-100 cursor-pointer"
                 >
                   -
                 </button>
@@ -360,38 +362,39 @@ export function ParScreen({
                   type="button"
                   disabled={locked}
                   onClick={() => updateSelected({ freq: Math.min(20000, Math.round((selected?.freq ?? 80) * 1.1)) })}
-                  className="hw-btn w-8 h-9 rounded text-base font-bold text-slate-100 cursor-pointer"
+                  className="hw-btn w-8 h-9 short:w-7 short:h-7 rounded text-base short:text-sm font-bold text-slate-100 cursor-pointer"
                 >
                   +
                 </button>
               </div>
             </div>
-            <div className="text-[11px] font-mono-tech text-slate-300 font-semibold">
+            <div className="text-[11px] short:hidden font-mono-tech text-slate-300 font-semibold">
               {selected?.freq ?? 80} Hz
             </div>
           </div>
 
           {/* GAIN */}
-          <div className="hw-panel rounded-xl px-3 py-2 flex-1 flex flex-col justify-between">
-            <div className="text-[11px] font-display font-bold text-slate-200 tracking-wide">
+          <div className="hw-panel rounded-xl px-3 py-2 short:px-2.5 short:py-1 flex-1 flex flex-col justify-between short:justify-center min-w-0">
+            <div className="text-[11px] short:text-[9px] font-display font-bold text-slate-200 tracking-wide leading-tight">
               GAIN
             </div>
-            <div className="flex items-center gap-3 my-1">
+            <div className="flex items-center gap-2 my-1 short:my-0.5">
               <RotaryKnob
                 value={selected?.gain ?? 0}
                 min={-20}
                 max={20}
                 step={0.5}
                 defaultValue={0}
-                size={88}
+                size={64}
+                shortSize={44}
                 color="amber"
                 bipolar
                 label="Parametric Gain"
                 disabled={locked}
                 onChange={(gain) => updateSelected({ gain })}
               />
-              <span className="text-xs font-display font-bold text-amber-300">dB</span>
-              <div className="hw-panel-deep flex-1 rounded-md py-1.5 px-2 text-center font-mono-tech text-sm font-bold text-amber-300">
+              <span className="text-xs short:text-[10px] font-display font-bold text-amber-300">dB</span>
+              <div className="hw-panel-deep flex-1 rounded-md py-1.5 short:py-1 px-2 text-center font-mono-tech text-sm short:text-xs font-bold text-amber-300">
                 {(selected?.gain ?? 0).toFixed(1)}
               </div>
               <div className="flex gap-1">
@@ -399,7 +402,7 @@ export function ParScreen({
                   type="button"
                   disabled={locked}
                   onClick={() => updateSelected({ gain: clampFinite((selected?.gain ?? 0) - 0.5, -20, 20, 0) })}
-                  className="hw-btn w-8 h-9 rounded text-base font-bold text-slate-100 cursor-pointer"
+                  className="hw-btn w-8 h-9 short:w-7 short:h-7 rounded text-base short:text-sm font-bold text-slate-100 cursor-pointer"
                 >
                   -
                 </button>
@@ -407,38 +410,39 @@ export function ParScreen({
                   type="button"
                   disabled={locked}
                   onClick={() => updateSelected({ gain: clampFinite((selected?.gain ?? 0) + 0.5, -20, 20, 0) })}
-                  className="hw-btn w-8 h-9 rounded text-base font-bold text-slate-100 cursor-pointer"
+                  className="hw-btn w-8 h-9 short:w-7 short:h-7 rounded text-base short:text-sm font-bold text-slate-100 cursor-pointer"
                 >
                   +
                 </button>
               </div>
             </div>
-            <div className="text-[11px] font-mono-tech text-slate-300 font-semibold">
+            <div className="text-[11px] short:hidden font-mono-tech text-slate-300 font-semibold">
               {formatDb(selected?.gain ?? 0)} dB
             </div>
           </div>
 
           {/* Q / WIDTH */}
-          <div className="hw-panel rounded-xl px-3 py-2 flex-1 flex flex-col justify-between">
-            <div className="text-[11px] font-display font-bold text-slate-200 tracking-wide">
+          <div className="hw-panel rounded-xl px-3 py-2 short:px-2.5 short:py-1 flex-1 flex flex-col justify-between short:justify-center min-w-0">
+            <div className="text-[11px] short:text-[9px] font-display font-bold text-slate-200 tracking-wide leading-tight">
               Q / WIDTH
             </div>
-            <div className="flex items-center gap-3 my-1">
+            <div className="flex items-center gap-2 my-1 short:my-0.5">
               <RotaryKnob
                 value={selected?.q ?? 1}
                 min={0.2}
                 max={10}
                 step={0.1}
                 defaultValue={1}
-                size={88}
+                size={64}
+                shortSize={44}
                 color="blue"
                 logScale
                 label="Parametric Q Width"
                 disabled={locked}
                 onChange={(q) => updateSelected({ q: Math.round(q * 100) / 100 })}
               />
-              <span className="text-xs font-display font-bold text-blue-300">Q</span>
-              <div className="hw-panel-deep flex-1 rounded-md py-1.5 px-2 text-center font-mono-tech text-sm font-bold text-blue-300">
+              <span className="text-xs short:text-[10px] font-display font-bold text-blue-300">Q</span>
+              <div className="hw-panel-deep flex-1 rounded-md py-1.5 short:py-1 px-2 text-center font-mono-tech text-sm short:text-xs font-bold text-blue-300">
                 {(selected?.q ?? 1).toFixed(2)}
               </div>
               <div className="flex gap-1">
@@ -446,7 +450,7 @@ export function ParScreen({
                   type="button"
                   disabled={locked}
                   onClick={() => updateSelected({ q: Math.max(0.2, Math.round(((selected?.q ?? 1) - 0.1) * 100) / 100) })}
-                  className="hw-btn w-8 h-9 rounded text-base font-bold text-slate-100 cursor-pointer"
+                  className="hw-btn w-8 h-9 short:w-7 short:h-7 rounded text-base short:text-sm font-bold text-slate-100 cursor-pointer"
                 >
                   -
                 </button>
@@ -454,13 +458,13 @@ export function ParScreen({
                   type="button"
                   disabled={locked}
                   onClick={() => updateSelected({ q: Math.min(10, Math.round(((selected?.q ?? 1) + 0.1) * 100) / 100) })}
-                  className="hw-btn w-8 h-9 rounded text-base font-bold text-slate-100 cursor-pointer"
+                  className="hw-btn w-8 h-9 short:w-7 short:h-7 rounded text-base short:text-sm font-bold text-slate-100 cursor-pointer"
                 >
                   +
                 </button>
               </div>
             </div>
-            <div className="text-[11px] font-mono-tech text-slate-300 font-semibold">
+            <div className="text-[11px] short:hidden font-mono-tech text-slate-300 font-semibold">
               Q {(selected?.q ?? 1).toFixed(2)}
             </div>
           </div>

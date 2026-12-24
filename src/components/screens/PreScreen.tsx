@@ -34,7 +34,7 @@ function MiniCurve({ bands, active }: { bands: number[]; active: boolean }) {
     })
     .join(' ');
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-11 mt-auto">
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-11 short:h-7 mt-auto">
       <line x1="0" y1={h / 2} x2={w} y2={h / 2} stroke="#1f2a38" strokeWidth="1" />
       <path d={d} fill="none" stroke={active ? '#53d8d1' : '#f4b44a'} strokeWidth="2.2" />
     </svg>
@@ -61,20 +61,20 @@ export function PreScreen({
   onAuditionDryChange,
 }: PreScreenProps) {
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0">
+    <div className="flex flex-col h-full gap-2 short:gap-1 p-2 short:p-1.5 min-h-0">
       {/* Row 1: Save / A-B Compare / Audition Dry / Backup Share */}
       <div className="flex items-center gap-1.5 overflow-x-auto hw-scroll pb-0.5 shrink-0">
         <button
           type="button"
           onClick={onOpenSaveModal}
-          className="hw-btn rounded-lg px-4 h-10 text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap shrink-0 flex-1"
+          className="hw-btn rounded-lg px-4 h-10 short:h-7 short:px-2.5 short:text-[10.5px] text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap shrink-0 flex-1"
         >
           + บันทึกพรีเซ็ต
         </button>
         <button
           type="button"
           onClick={onStoreSlotA}
-          className="hw-btn rounded-lg px-3.5 h-10 text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+          className="hw-btn rounded-lg px-3.5 h-10 short:h-7 short:px-2.5 short:text-[10.5px] text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
         >
           เก็บลง A
         </button>
@@ -82,7 +82,7 @@ export function PreScreen({
           type="button"
           onClick={onRecallSlotA}
           disabled={!slotA}
-          className={`hw-btn rounded-lg px-4 h-10 flex items-center gap-2 text-xs font-display font-bold cursor-pointer disabled:opacity-45 shrink-0 ${
+          className={`hw-btn rounded-lg px-4 h-10 short:h-7 short:px-2.5 short:text-[10.5px] flex items-center gap-2 text-xs font-display font-bold cursor-pointer disabled:opacity-45 shrink-0 ${
             slotA ? 'text-cyan-200' : 'text-slate-400'
           }`}
         >
@@ -92,7 +92,7 @@ export function PreScreen({
         <button
           type="button"
           onClick={onStoreSlotB}
-          className="hw-btn rounded-lg px-3.5 h-10 text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+          className="hw-btn rounded-lg px-3.5 h-10 short:h-7 short:px-2.5 short:text-[10.5px] text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
         >
           เก็บลง B
         </button>
@@ -100,7 +100,7 @@ export function PreScreen({
           type="button"
           onClick={onRecallSlotB}
           disabled={!slotB}
-          className={`hw-btn rounded-lg px-4 h-10 flex items-center gap-2 text-xs font-display font-bold cursor-pointer disabled:opacity-45 shrink-0 ${
+          className={`hw-btn rounded-lg px-4 h-10 short:h-7 short:px-2.5 short:text-[10.5px] flex items-center gap-2 text-xs font-display font-bold cursor-pointer disabled:opacity-45 shrink-0 ${
             slotB ? 'text-amber-200' : 'text-slate-400'
           }`}
         >
@@ -113,7 +113,7 @@ export function PreScreen({
           onPointerUp={() => onAuditionDryChange(false)}
           onPointerLeave={() => onAuditionDryChange(false)}
           onPointerCancel={() => onAuditionDryChange(false)}
-          className={`hw-btn rounded-lg px-4 h-10 flex items-center gap-2 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 flex-1 ${
+          className={`hw-btn rounded-lg px-4 h-10 short:h-7 short:px-2.5 short:text-[10.5px] flex items-center gap-2 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 flex-1 ${
             isAuditioningDry ? 'hw-btn-active-red text-rose-200' : 'text-slate-100'
           }`}
         >
@@ -123,15 +123,15 @@ export function PreScreen({
         <button
           type="button"
           onClick={onOpenShareModal}
-          className="hw-btn rounded-lg px-4 h-10 text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+          className="hw-btn rounded-lg px-4 h-10 short:h-7 short:px-2.5 short:text-[10.5px] text-xs font-bold text-slate-100 cursor-pointer whitespace-nowrap shrink-0"
         >
           สำรอง/แชร์ ⇧
         </button>
       </div>
 
       {/* Row 2: Quick Slots S1..S4 */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        <span className="hw-panel-deep rounded-lg px-4 h-9 flex items-center justify-center text-xs font-bold text-slate-200 shrink-0 min-w-[120px]">
+      <div className="flex items-center gap-1.5 shrink-0 overflow-x-auto hw-scroll pb-0.5">
+        <span className="hw-panel-deep rounded-lg px-4 h-9 short:h-6.5 short:px-2.5 short:text-[10px] flex items-center justify-center text-xs font-bold text-slate-200 shrink-0 min-w-[100px] short:min-w-[80px]">
           บันทึกลง ▸
         </span>
         {[0, 1, 2, 3].map((idx) => {
@@ -146,7 +146,7 @@ export function PreScreen({
                   onStoreQuickSlot(idx);
                 }}
                 title={saved ? `โหลด ${saved.name} (คลิกขวาเพื่อบันทึกทับ)` : 'คลิกเพื่อบันทึกค่าปัจจุบัน'}
-                className={`hw-btn flex-1 rounded-lg h-9 px-2 flex items-center justify-center gap-1.5 text-xs font-display font-bold cursor-pointer truncate ${
+                className={`hw-btn flex-1 rounded-lg h-9 short:h-6.5 px-2 flex items-center justify-center gap-1.5 text-xs short:text-[10px] font-display font-bold cursor-pointer truncate ${
                   saved ? 'hw-btn-active-cyan text-cyan-200' : 'text-slate-200'
                 }`}
               >
@@ -162,13 +162,13 @@ export function PreScreen({
 
       {/* Preset Grid */}
       <div className="flex-1 min-h-0 overflow-y-auto hw-scroll pr-0.5">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 short:grid-cols-5 gap-2 short:gap-1.5">
           {presets.map((p) => {
             const active = p.id === activePresetId;
             return (
               <div
                 key={p.id}
-                className={`relative hw-panel rounded-xl p-2.5 flex flex-col justify-between min-h-[108px] transition-colors ${
+                className={`relative hw-panel rounded-xl p-2.5 short:p-1.5 flex flex-col justify-between min-h-[108px] short:min-h-[72px] transition-colors ${
                   active ? 'border-cyan-400 shadow-[0_0_12px_rgba(83,216,209,0.28)]' : 'hover:border-slate-500'
                 }`}
               >
@@ -180,12 +180,12 @@ export function PreScreen({
                   <div className="flex items-start justify-between gap-1">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <LedDot on={active} color="cyan" />
-                      <span className="font-display font-bold text-xs text-slate-100 truncate">
+                      <span className="font-display font-bold text-xs short:text-[10px] text-slate-100 truncate">
                         {p.name}
                       </span>
                     </div>
                   </div>
-                  <div className="text-[11px] text-slate-400 pl-3.5 truncate">
+                  <div className="text-[11px] short:text-[9px] text-slate-400 pl-3.5 truncate">
                     {p.subtitle}
                   </div>
                   <MiniCurve bands={p.bands30} active={active} />

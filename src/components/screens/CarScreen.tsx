@@ -31,7 +31,7 @@ export function CarScreen({ car, locked, onUpdateCar }: CarScreenProps) {
   ];
 
   return (
-    <div className="flex flex-col h-full gap-2 p-2 min-h-0 overflow-y-auto hw-scroll">
+    <div className="flex flex-col h-full gap-2 short:gap-1 p-2 short:p-1.5 min-h-0 overflow-y-auto hw-scroll">
       {/* Cabin Selector */}
       <div className="flex items-center gap-1.5 overflow-x-auto hw-scroll shrink-0">
         {CABIN_PRESETS.map((c) => (
@@ -41,7 +41,7 @@ export function CarScreen({ car, locked, onUpdateCar }: CarScreenProps) {
             disabled={locked}
             aria-pressed={car.cabin === c.id}
             onClick={() => onUpdateCar({ cabin: c.id, ...c.delays })}
-            className={`hw-btn flex-1 rounded-lg px-4 h-10 flex items-center justify-center gap-2 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`hw-btn flex-1 rounded-lg px-4 h-10 short:h-7 short:px-2 short:text-[10px] flex items-center justify-center gap-2 short:gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
               car.cabin === c.id ? 'hw-btn-active-amber text-amber-200' : 'text-slate-200'
             }`}
           >
@@ -52,13 +52,13 @@ export function CarScreen({ car, locked, onUpdateCar }: CarScreenProps) {
       </div>
 
       {/* Main Car Time Alignment Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 flex-1">
+      <div className="grid grid-cols-2 lg:grid-cols-5 short:grid-cols-5 gap-2 short:gap-1.5 flex-1 min-h-0">
         {speakers.map((s) => (
-          <div key={s.key} className="hw-panel relative rounded-xl p-4 flex flex-col items-center justify-between gap-2">
+          <div key={s.key} className="hw-panel relative rounded-xl p-4 short:p-2 flex flex-col items-center justify-between gap-2 short:gap-1">
             <ScrewCorners />
-            <div className="text-center">
-              <div className="font-display font-bold text-xs text-cyan-300">{s.title}</div>
-              <div className="text-[10px] text-slate-400">{s.sub}</div>
+            <div className="text-center leading-tight">
+              <div className="font-display font-bold text-xs short:text-[10px] text-cyan-300">{s.title}</div>
+              <div className="text-[10px] short:text-[8.5px] text-slate-400">{s.sub}</div>
             </div>
             <RotaryKnob
               value={car[s.key]}
@@ -67,16 +67,17 @@ export function CarScreen({ car, locked, onUpdateCar }: CarScreenProps) {
               step={0.1}
               defaultValue={0}
               size={104}
+              shortSize={64}
               color={s.color}
               label={`${s.title} Delay`}
               disabled={locked}
               onChange={(v) => onUpdateCar({ [s.key]: v })}
             />
-            <div className="text-center">
-              <div className="font-mono-tech text-sm font-bold text-slate-100">
+            <div className="text-center leading-tight">
+              <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">
                 {car[s.key].toFixed(1)} ms
               </div>
-              <div className="font-mono-tech text-[11px] text-slate-400">
+              <div className="font-mono-tech text-[11px] short:text-[9px] text-slate-400">
                 ≈ {msToCm(car[s.key])} cm
               </div>
             </div>
@@ -85,17 +86,17 @@ export function CarScreen({ car, locked, onUpdateCar }: CarScreenProps) {
       </div>
 
       {/* Bottom Subwoofer Tuning Strip */}
-      <div className="hw-panel rounded-xl p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center shrink-0">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-xs font-bold text-slate-100">กลับเฟสซับ (SUB PHASE)</div>
-            <div className="text-[11px] text-slate-400">เลือก 0° หรือ 180° ให้เบสลงตัว</div>
+      <div className="hw-panel rounded-xl p-3 short:px-3 short:py-1.5 grid grid-cols-1 sm:grid-cols-3 short:grid-cols-3 gap-3 short:gap-2 items-center shrink-0">
+        <div className="flex items-center justify-between gap-3 short:gap-2">
+          <div className="leading-tight">
+            <div className="text-xs short:text-[10.5px] font-bold text-slate-100">กลับเฟสซับ (SUB PHASE)</div>
+            <div className="text-[11px] short:text-[9px] text-slate-400">เลือก 0° หรือ 180° ให้เบสลงตัว</div>
           </div>
           <button
             type="button"
             disabled={locked}
             onClick={() => onUpdateCar({ subPhaseInverted: !car.subPhaseInverted })}
-            className={`hw-btn rounded-lg px-5 h-10 font-mono-tech text-xs font-bold cursor-pointer ${
+            className={`hw-btn rounded-lg px-5 h-10 short:h-7 short:px-3 font-mono-tech text-xs short:text-[10.5px] font-bold cursor-pointer ${
               car.subPhaseInverted ? 'hw-btn-active-amber text-amber-200' : 'text-slate-100'
             }`}
           >
@@ -103,8 +104,8 @@ export function CarScreen({ car, locked, onUpdateCar }: CarScreenProps) {
           </button>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-xs font-bold text-slate-200 whitespace-nowrap">
+        <div className="flex items-center gap-3 short:gap-2">
+          <div className="text-xs short:text-[10px] font-bold text-slate-200 whitespace-nowrap">
             SUB LEVEL {car.subLevelDb >= 0 ? `+${car.subLevelDb.toFixed(1)}` : car.subLevelDb.toFixed(1)} dB
           </div>
           <input
@@ -121,8 +122,8 @@ export function CarScreen({ car, locked, onUpdateCar }: CarScreenProps) {
           />
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-xs font-bold text-slate-200 whitespace-nowrap">
+        <div className="flex items-center gap-3 short:gap-2">
+          <div className="text-xs short:text-[10px] font-bold text-slate-200 whitespace-nowrap">
             SUB LPF {car.subLpfHz} Hz
           </div>
           <input
