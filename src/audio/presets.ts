@@ -193,7 +193,7 @@ export function createDefaultProfile(): DspProfile {
       highTrimDb: 0,
       mic: 150,
       master: 1.0,
-      main: 38,
+      main: 100,
     },
     eq: {
       enabled: true,
@@ -322,6 +322,8 @@ export function createDefaultAdv(): AdvState {
     headphoneMode: false,
     antiFeedbackGlobal: true,
     stayAwake: false,
+    eqLightsOn: true,
+    eqLightsMode: 'BEAT',
   };
 }
 

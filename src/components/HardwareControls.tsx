@@ -143,7 +143,7 @@ export function RotaryKnob({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (disabled) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
     dragRef.current = { startY: e.clientY, startNorm: norm };
   };
 
@@ -316,7 +316,7 @@ export function VerticalFader({
     if (disabled) return;
     e.preventDefault();
     dragging.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
     updateFromClientY(e.clientY);
   };
 

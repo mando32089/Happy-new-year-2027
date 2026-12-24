@@ -1,11 +1,16 @@
 import React from 'react';
-import { FxState } from '../../types/dsp';
+import { EqLightMode, FxState, MeterSnapshot } from '../../types/dsp';
 import { formatDb } from '../../audio/dspMath';
-import { AccentColor, LedDot, RotaryKnob, ScrewCorners } from '../HardwareControls';
+import { ACCENT_HEX, AccentColor, LedDot, RotaryKnob, ScrewCorners } from '../HardwareControls';
+import { moduleGlowShadow } from '../BeatLightBar';
 
 interface FxScreenProps {
   fx: FxState;
   locked: boolean;
+  meters: MeterSnapshot;
+  eqLightsOn: boolean;
+  eqLightsMode: EqLightMode;
+  hasLiveAudio: boolean;
   onUpdateFx: (patch: Partial<FxState>) => void;
 }
 
@@ -13,6 +18,7 @@ interface FxCardDef {
   title: string;
   subtitle: string;
   color: AccentColor;
+  band: 'sub' | 'mid' | 'high' | 'beat';
   value: number;
   min: number;
   max: number;
@@ -25,12 +31,27 @@ interface FxCardDef {
   display: (v: number) => string;
 }
 
-export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
+export function FxScreen({
+  fx,
+  locked,
+  meters,
+  eqLightsOn,
+  eqLightsMode,
+  hasLiveAudio,
+  onUpdateFx,
+}: FxScreenProps) {
+  const lightsActive = eqLightsOn && eqLightsMode !== 'OFF' && hasLiveAudio;
+  const subE = meters.subEnergy ?? 0;
+  const midE = meters.midEnergy ?? 0;
+  const highE = meters.highEnergy ?? 0;
+  const beatE = meters.beatPulse ?? subE;
+
   const cards: FxCardDef[] = [
     {
       title: 'SUB BASS',
       subtitle: 'เบสลึกต่ำกว่า 55 Hz',
       color: 'amber',
+      band: 'sub',
       value: fx.subBassDb,
       min: -12,
       max: 12,
@@ -45,6 +66,7 @@ export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
       title: 'BASS PUNCH',
       subtitle: 'ย่านกระเดื่อง 90 Hz',
       color: 'amber',
+      band: 'beat',
       value: fx.bassPunchDb,
       min: -12,
       max: 12,
@@ -59,6 +81,7 @@ export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
       title: 'BASS BOOST',
       subtitle: 'ตัวบูสต์เบสของระบบ',
       color: 'red',
+      band: 'sub',
       value: fx.bassBoostPct,
       min: 0,
       max: 100,
@@ -73,6 +96,7 @@ export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
       title: 'CONTOUR',
       subtitle: 'เปิดเบาแล้วยังแน่น',
       color: 'purple',
+      band: 'mid',
       value: fx.contourPct,
       min: 0,
       max: 100,
@@ -87,6 +111,7 @@ export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
       title: 'LOUDNESS +',
       subtitle: 'ดังขึ้น ระวังเสียงแตก',
       color: 'pink',
+      band: 'beat',
       value: fx.loudnessDb,
       min: 0,
       max: 9,
@@ -101,6 +126,7 @@ export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
       title: 'TONE',
       subtitle: 'นุ่มอุ่น ◄ ► สว่างใส',
       color: 'amber',
+      band: 'high',
       value: fx.toneVal,
       min: -10,
       max: 10,
@@ -116,6 +142,7 @@ export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
       title: 'VOCAL',
       subtitle: 'เสียงร้องเด่นขึ้น',
       color: 'cyan',
+      band: 'mid',
       value: fx.vocalPct,
       min: 0,
       max: 100,
@@ -128,57 +155,80 @@ export function FxScreen({ fx, locked, onUpdateFx }: FxScreenProps) {
     },
   ];
 
+  const energyForBand = (band: FxCardDef['band']) =>
+    band === 'sub' ? subE : band === 'mid' ? midE : band === 'high' ? highE : beatE;
+
   return (
-    <div className="min-h-full p-2 pb-4 flex items-stretch gap-2 overflow-x-auto hw-scroll">
-      {cards.map((c) => (
-        <div
-          key={c.title}
-          className="hw-panel relative rounded-xl flex-1 min-w-[140px] px-3 pt-3.5 pb-2.5 flex flex-col items-center justify-between"
-        >
-          <ScrewCorners />
-          <div className="font-display font-bold text-xs tracking-wider text-cyan-300 text-center">
-            {c.title}
-          </div>
-
-          <div className="flex-1 flex items-center justify-center my-1.5">
-            <RotaryKnob
-              value={c.value}
-              min={c.min}
-              max={c.max}
-              step={c.step}
-              defaultValue={c.defaultValue}
-              bipolar={c.bipolar}
-              size={96}
-              color={c.color}
-              label={c.title}
-              disabled={locked}
-              onChange={(val) => onUpdateFx({ [c.valKey]: val })}
-            />
-          </div>
-
-          <div className="text-center mb-2">
-            <div className="font-mono-tech text-sm font-bold text-slate-100">
-              {c.display(c.value)}
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1 whitespace-nowrap">
-              {c.subtitle}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={locked}
-            aria-pressed={c.on}
-            onClick={() => onUpdateFx({ [c.onKey]: !c.on })}
-            className={`hw-btn w-full h-10 rounded-lg flex items-center justify-center gap-2 text-xs font-bold cursor-pointer disabled:opacity-45 ${
-              c.on ? 'hw-btn-active-amber text-amber-200' : 'text-slate-200'
-            }`}
+    <div className="h-full min-h-full p-2 short:p-1.5 flex items-stretch gap-2 short:gap-1.5 overflow-x-auto hw-scroll">
+      {cards.map((c) => {
+        const hex = ACCENT_HEX[c.color];
+        const energy = energyForBand(c.band);
+        const glow = moduleGlowShadow(lightsActive, c.on, energy, hex);
+        return (
+          <div
+            key={c.title}
+            className="hw-panel relative rounded-xl flex-1 min-w-[140px] short:min-w-[106px] px-3 pt-3.5 pb-2.5 short:px-2 short:pt-2 short:pb-1.5 flex flex-col items-center justify-between transition-shadow duration-75"
+            style={{
+              boxShadow: glow,
+              borderColor: lightsActive && c.on && energy > 0.2 ? hex : undefined,
+            }}
           >
-            <LedDot on={c.on} color="amber" />
-            <span>เปิด</span>
-          </button>
-        </div>
-      ))}
+            <ScrewCorners />
+            <div className="font-display font-bold text-xs short:text-[10px] tracking-wider text-cyan-300 text-center flex items-center gap-1">
+              <span>{c.title}</span>
+              {c.on && lightsActive && (
+                <span
+                  className="inline-block w-1.5 h-1.5 rounded-full"
+                  style={{
+                    backgroundColor: hex,
+                    opacity: Math.min(1, 0.3 + energy * 0.75),
+                    boxShadow: `0 0 ${Math.round(3 + energy * 8)}px ${hex}`,
+                  }}
+                />
+              )}
+            </div>
+
+            <div className="flex-1 flex items-center justify-center my-1.5 short:my-0.5">
+              <RotaryKnob
+                value={c.value}
+                min={c.min}
+                max={c.max}
+                step={c.step}
+                defaultValue={c.defaultValue}
+                bipolar={c.bipolar}
+                size={96}
+                shortSize={60}
+                color={c.color}
+                label={c.title}
+                disabled={locked}
+                onChange={(val) => onUpdateFx({ [c.valKey]: val })}
+              />
+            </div>
+
+            <div className="text-center mb-2 short:mb-1">
+              <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">
+                {c.display(c.value)}
+              </div>
+              <div className="text-[11px] short:text-[9px] text-slate-400 mt-1 short:mt-0 whitespace-nowrap">
+                {c.subtitle}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={locked}
+              aria-pressed={c.on}
+              onClick={() => onUpdateFx({ [c.onKey]: !c.on })}
+              className={`hw-btn w-full h-10 short:h-7 rounded-lg flex items-center justify-center gap-2 text-xs short:text-[10px] font-bold cursor-pointer disabled:opacity-45 ${
+                c.on ? 'hw-btn-active-amber text-amber-200' : 'text-slate-200'
+              }`}
+            >
+              <LedDot on={c.on} color="amber" />
+              <span>เปิด</span>
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

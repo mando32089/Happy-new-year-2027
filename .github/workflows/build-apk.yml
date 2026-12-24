@@ -61,11 +61,11 @@ jobs:
           ]
           missing = [p for p in perms if p not in text]
           if missing:
-              text = text.replace(
-                  '<uses-permission android:name="android.permission.INTERNET" />',
-                  '<uses-permission android:name="android.permission.INTERNET" />\n    ' + "\n    ".join(missing),
-                  1,
-              )
+              anchor = '<uses-permission android:name="android.permission.INTERNET" />'
+              if anchor in text:
+                  text = text.replace(anchor, anchor + '\n    ' + "\n    ".join(missing), 1)
+              else:
+                  text = text.replace('</manifest>', '    ' + "\n    ".join(missing) + '\n</manifest>', 1)
 
           service_tag = (
               '        <service\n'

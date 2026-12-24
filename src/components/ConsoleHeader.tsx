@@ -22,8 +22,9 @@ import {
   Waves,
   Star,
 } from 'lucide-react';
-import { DspProfile, LatencyMode, OutputDeviceId, TabId } from '../types/dsp';
+import { DspProfile, EqLightMode, LatencyMode, MeterSnapshot, OutputDeviceId, TabId } from '../types/dsp';
 import { LedDot } from './HardwareControls';
+import { BeatLightBar } from './BeatLightBar';
 import { PWAInstallButton } from './PWAControls';
 
 interface ConsoleHeaderProps {
@@ -42,6 +43,13 @@ interface ConsoleHeaderProps {
   clipWarning: boolean;
   lang: 'TH' | 'EN';
   locked: boolean;
+  meters: MeterSnapshot;
+  eqLightsOn: boolean;
+  eqLightsMode: EqLightMode;
+  onCycleEqLights: () => void;
+  hasLiveAudio: boolean;
+  nativeActive: boolean;
+  nativeHasControl: boolean;
 }
 
 const OUTPUT_LABEL: Record<OutputDeviceId, string> = {
@@ -105,6 +113,13 @@ export function ConsoleHeader({
   profile,
   clipWarning,
   locked,
+  meters,
+  eqLightsOn,
+  eqLightsMode,
+  onCycleEqLights,
+  hasLiveAudio,
+  nativeActive,
+  nativeHasControl,
 }: ConsoleHeaderProps) {
   const [clock, setClock] = useState(() => {
     const d = new Date();
@@ -150,11 +165,21 @@ export function ConsoleHeader({
   };
 
   const outText = peakDb > -60 ? `${peakDb.toFixed(1)} dB` : '—';
-  const marqueeText = `SESSION 0 (ALL AUDIO) · CONTROL OK · ${
+  const engineLabel = nativeActive
+    ? nativeHasControl
+      ? 'ANDROID SESSION 0 · CONTROL OK'
+      : 'ANDROID CONTROL LOST · กด RE-ATTACH'
+    : extActive
+      ? 'WEB EXTERNAL AUDIO ACTIVE'
+      : hasLiveAudio
+        ? 'WEB DSP ENGINE · LIVE'
+        : 'WEB ENGINE · STANDBY';
+  const marqueeText = `${engineLabel} · ${
     dspOn ? (superDspOn ? 'SUPER DSP ACTIVE' : 'DSP ACTIVE') : 'BYPASS'
-  } · DSP 128 BANDS L/R · ${profile.dyn.compOn ? 'MBC ON' : 'MBC OFF'} · ${
+  } · EQ ${profile.eq.activeBandCount}B · ${profile.dyn.compOn ? 'MBC ON' : 'MBC OFF'} · ${
     profile.dyn.limiterOn ? 'LIMITER ON' : 'LIMITER OFF'
-  } · FRAME ${LATENCY_MS[latencyMode]}`;
+  } · ${eqLightsOn && eqLightsMode !== 'OFF' ? `LIGHTS ${eqLightsMode}` : 'LIGHTS OFF'} · FRAME ${LATENCY_MS[latencyMode]}`;
+  const beatEnergy = eqLightsOn && eqLightsMode !== 'OFF' && hasLiveAudio ? Math.min(1, meters.beatPulse ?? 0) : 0;
 
   return (
     <header className="w-full shrink-0 px-2 pt-1.5 pb-1 short:pt-1 short:pb-0.5 flex flex-col gap-1 short:gap-0.5 bg-[#06080b] border-b border-[#18202a]">
@@ -176,17 +201,21 @@ export function ConsoleHeader({
                   PRO
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1 ml-1" aria-hidden="true">
-                  {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <span
-                      key={i}
-                      className="w-[5px] h-[5px] rounded-full"
-                      style={{
-                        backgroundColor: dspOn ? (clipWarning && i === 5 ? '#ef4444' : '#34d399') : '#2dd4bf',
-                        boxShadow: dspOn ? '0 0 5px #34d399aa' : '0 0 3px #2dd4bf66',
-                        opacity: dspOn ? 1 : 0.72,
-                      }}
-                    />
-                  ))}
+                  {[0, 1, 2, 3, 4, 5].map((i) => {
+                    const colors = ['#f59e0b', '#f59e0b', '#2dd4bf', '#34d399', '#a78bfa', clipWarning ? '#ef4444' : '#34d399'];
+                    const lit = dspOn && (!hasLiveAudio || !eqLightsOn || beatEnergy > i * 0.14 || i < 2);
+                    return (
+                      <span
+                        key={i}
+                        className="w-[5px] h-[5px] rounded-full transition-opacity duration-75"
+                        style={{
+                          backgroundColor: dspOn ? (lit ? colors[i] : '#1c2430') : '#2dd4bf',
+                          boxShadow: dspOn && lit ? `0 0 ${Math.round(4 + beatEnergy * 6)}px ${colors[i]}` : '0 0 3px #2dd4bf66',
+                          opacity: dspOn ? (lit ? 1 : 0.4) : 0.72,
+                        }}
+                      />
+                    );
+                  })}
                 </span>
               </div>
             </div>
@@ -268,9 +297,38 @@ export function ConsoleHeader({
           <span className="md:hidden">EXT</span>
         </button>
 
+        {/* Beat-Reactive EQ Lighting Toggle / Mode Cycle */}
+        <button
+          type="button"
+          onClick={onCycleEqLights}
+          aria-pressed={eqLightsOn && eqLightsMode !== 'OFF'}
+          title={`ไฟ EQ ตามจังหวะเพลง: ${eqLightsOn ? eqLightsMode : 'OFF'} (แตะเพื่อเปลี่ยนโหมด)`}
+          className={`rounded-lg px-2 sm:px-2.5 py-1.5 short:py-0.5 short:px-2 flex items-center gap-1 shrink-0 font-display font-bold text-xs short:text-[10.5px] cursor-pointer whitespace-nowrap ${
+            eqLightsOn && eqLightsMode !== 'OFF' ? 'hw-btn hw-btn-active-amber text-amber-200' : 'hw-btn text-slate-300'
+          }`}
+          style={
+            eqLightsOn && eqLightsMode !== 'OFF' && beatEnergy > 0.15
+              ? { boxShadow: `0 0 ${Math.round(6 + beatEnergy * 14)}px rgba(244, 180, 74, ${(0.25 + beatEnergy * 0.45).toFixed(2)})` }
+              : undefined
+          }
+        >
+          <Sparkles className={`w-3.5 h-3.5 short:w-3 short:h-3 ${eqLightsOn && eqLightsMode !== 'OFF' ? 'text-amber-300' : 'text-slate-400'}`} />
+          <span className="hidden lg:inline">{eqLightsOn && eqLightsMode !== 'OFF' ? eqLightsMode : 'OFF'}</span>
+        </button>
+
         {/* Cross-OS PWA Install Button (auto-hides when installed standalone) */}
         <PWAInstallButton compact />
       </div>
+
+      {/* Slim Global Beat & Active-Module LED Rail */}
+      <BeatLightBar
+        meters={meters}
+        profile={profile}
+        dspOn={dspOn}
+        lightsOn={eqLightsOn}
+        lightsMode={eqLightsMode}
+        hasLiveAudio={hasLiveAudio}
+      />
 
       {/* Row 2: 21-Button Hardware Module Tab Rack */}
       <nav

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AdvState, AudioMode, LatencyMode, OrientationMode } from '../../types/dsp';
+import { AdvState, AudioMode, EqLightMode, LatencyMode, OrientationMode } from '../../types/dsp';
 import { LedDot } from '../HardwareControls';
 import { PWAInstallButton } from '../PWAControls';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
@@ -98,6 +98,19 @@ export function AdvScreen({ adv, onUpdateAdv, onRequestResetAll }: AdvScreenProp
         onChange={(v) => onUpdateAdv({ antiClipOn: v === 'ON' })}
         options={[
           { id: 'ON', label: 'ON' },
+          { id: 'OFF', label: 'OFF' },
+        ]}
+      />
+
+      <SettingRow<EqLightMode>
+        title="ไฟ EQ ตามจังหวะเพลง"
+        desc="ไฟในหัวคอลโซล, แท่ง EQ และปุ่มโมดูลที่เปิดอยู่จะกะพริบตามจังหวะเบส/สเปกตรัม"
+        value={adv.eqLightsOn ? adv.eqLightsMode : 'OFF'}
+        onChange={(m) => onUpdateAdv({ eqLightsOn: m !== 'OFF', eqLightsMode: m })}
+        options={[
+          { id: 'BEAT', label: 'BEAT' },
+          { id: 'SPECTRUM', label: 'SPEC' },
+          { id: 'SUB', label: 'SUB' },
           { id: 'OFF', label: 'OFF' },
         ]}
       />

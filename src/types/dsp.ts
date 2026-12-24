@@ -45,6 +45,7 @@ export type VuSource = 'AUTO' | 'PLAYER' | 'MIC' | 'DEMO';
 export type KtvMode = 'NATURAL' | 'KARAOKE' | 'HEAVY_ECHO' | 'HALL' | 'LIVE';
 export type DynPreset = 'OFF' | 'GENTLE' | 'PUNCHY' | 'NIGHT' | 'LOUD';
 export type CarCabin = 'SEDAN' | 'SUV' | 'PICKUP' | 'HATCHBACK' | 'OPEN_CAB';
+export type EqLightMode = 'BEAT' | 'SPECTRUM' | 'SUB' | 'OFF';
 
 export type TestSignalType =
   | 'LEFT'
@@ -212,6 +213,8 @@ export interface AdvState {
   headphoneMode: boolean;
   antiFeedbackGlobal: boolean;
   stayAwake: boolean;
+  eqLightsOn: boolean;
+  eqLightsMode: EqLightMode;
 }
 
 export interface DspProfile {
@@ -262,6 +265,10 @@ export interface MeterSnapshot {
   spectrum: Float32Array;
   clipWarning: boolean;
   feedbackDetected: boolean;
+  subEnergy?: number; // 0..1
+  midEnergy?: number; // 0..1
+  highEnergy?: number; // 0..1
+  beatPulse?: number; // 0..1
 }
 
 export interface SavedAppState {

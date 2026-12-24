@@ -98,6 +98,37 @@ export function msToCm(ms: number): number {
   return Math.round(clampFinite(ms, 0, 30, 0) * 34.3 * 10) / 10;
 }
 
+/** Compute normalized sub/mid/high energies (0..1) and beat pulse onset (0..1) from a 48-bar log spectrum. */
+export function computeBeatEnergy(
+  spectrum: ArrayLike<number>,
+  prevSub: number,
+  prevBeat: number,
+): { subEnergy: number; midEnergy: number; highEnergy: number; beatPulse: number } {
+  const len = spectrum.length;
+  if (len === 0) {
+    return { subEnergy: 0, midEnergy: 0, highEnergy: 0, beatPulse: Math.max(0, prevBeat * 0.78) };
+  }
+  const subEnd = Math.max(1, Math.floor(len * 0.2));
+  const midEnd = Math.max(subEnd + 1, Math.floor(len * 0.65));
+
+  let subSum = 0;
+  let midSum = 0;
+  let highSum = 0;
+  for (let i = 0; i < subEnd; i++) subSum += clampFinite(spectrum[i], 0, 1, 0);
+  for (let i = subEnd; i < midEnd; i++) midSum += clampFinite(spectrum[i], 0, 1, 0);
+  for (let i = midEnd; i < len; i++) highSum += clampFinite(spectrum[i], 0, 1, 0);
+
+  const subEnergy = clampFinite((subSum / subEnd) * 1.15, 0, 1, 0);
+  const midEnergy = clampFinite((midSum / Math.max(1, midEnd - subEnd)) * 1.25, 0, 1, 0);
+  const highEnergy = clampFinite((highSum / Math.max(1, len - midEnd)) * 1.45, 0, 1, 0);
+
+  const delta = Math.max(0, subEnergy - clampFinite(prevSub, 0, 1, 0));
+  const kickHit = delta > 0.04 ? Math.min(1, delta * 3.8 + subEnergy * 0.35) : subEnergy * 0.28;
+  const beatPulse = clampFinite(Math.max(prevBeat * 0.78, kickHit), 0, 1, 0);
+
+  return { subEnergy, midEnergy, highEnergy, beatPulse };
+}
+
 /** Compute RBJ audio EQ biquad magnitude response in dB at a given frequency. */
 export function biquadMagnitudeDb(
   freq: number,

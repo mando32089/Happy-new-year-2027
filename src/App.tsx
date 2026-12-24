@@ -5,6 +5,7 @@ import {
   DspProfile,
   DynPreset,
   DynState,
+  EqLightMode,
   EqState,
   FxState,
   KtvMode,
@@ -34,9 +35,13 @@ import {
 } from './audio/presets';
 import { DEMO_TRACKS, dspEngine } from './audio/dspEngine';
 import {
+  getNativeAudioLevels,
   getNativeSystemEqStatus,
   isNativeAndroidEqAvailable,
   openAndroidAppSettings,
+  openAndroidBatterySettings,
+  openAndroidSystemEqPanel,
+  reattachNativeSystemEq,
   startNativeSystemEq,
   stopNativeSystemEq,
   syncNativeSystemEqSettings,
@@ -86,6 +91,10 @@ const EMPTY_METERS: MeterSnapshot = {
   spectrum: new Float32Array(48),
   clipWarning: false,
   feedbackDetected: false,
+  subEnergy: 0,
+  midEnergy: 0,
+  highEnergy: 0,
+  beatPulse: 0,
 };
 
 function loadInitialState(): SavedAppState {
@@ -109,14 +118,29 @@ function loadInitialState(): SavedAppState {
               bandsR: { ...def.profile.eq.bandsR, ...(parsed.profile.eq?.bandsR ?? {}) },
             },
             fx: { ...def.profile.fx, ...(parsed.profile.fx ?? {}) },
-            dyn: { ...def.profile.dyn, ...(parsed.profile.dyn ?? {}) },
+            dyn: {
+              ...def.profile.dyn,
+              ...(parsed.profile.dyn ?? {}),
+              low: { ...def.profile.dyn.low, ...(parsed.profile.dyn?.low ?? {}) },
+              mid: { ...def.profile.dyn.mid, ...(parsed.profile.dyn?.mid ?? {}) },
+              high: { ...def.profile.dyn.high, ...(parsed.profile.dyn?.high ?? {}) },
+            },
             spa: { ...def.profile.spa, ...(parsed.profile.spa ?? {}) },
             xov: { ...def.profile.xov, ...(parsed.profile.xov ?? {}) },
             party: { ...def.profile.party, ...(parsed.profile.party ?? {}) },
             car: { ...def.profile.car, ...(parsed.profile.car ?? {}) },
           },
           ktv: { ...def.ktv, ...(parsed.ktv ?? {}) },
-          adv: { ...def.adv, ...(parsed.adv ?? {}) },
+          adv: {
+            ...def.adv,
+            ...(parsed.adv ?? {}),
+            eqLightsOn:
+              typeof parsed.adv?.eqLightsOn === 'boolean' ? parsed.adv.eqLightsOn : def.adv.eqLightsOn,
+            eqLightsMode:
+              parsed.adv?.eqLightsMode && ['BEAT', 'SPECTRUM', 'SUB', 'OFF'].includes(parsed.adv.eqLightsMode)
+                ? parsed.adv.eqLightsMode
+                : def.adv.eqLightsMode,
+          },
           userPresets: Array.isArray(parsed.userPresets) ? parsed.userPresets : [],
           quickSlots:
             Array.isArray(parsed.quickSlots) && parsed.quickSlots.length === 4
@@ -171,12 +195,38 @@ export default function App() {
   const [nativeActive, setNativeActive] = useState(false);
   const [nativeMode, setNativeMode] = useState('');
   const [nativeSessions, setNativeSessions] = useState(0);
+  const [nativeHasControl, setNativeHasControl] = useState(true);
+  const [nativeVisualizerActive, setNativeVisualizerActive] = useState(false);
   const [sleepEndTs, setSleepEndTs] = useState<number | null>(null);
   const [sleepMinutesLeft, setSleepMinutesLeft] = useState<number | null>(null);
 
   // Object URL registry to prevent memory leaks when tracks are deleted
   const objectUrlsRef = useRef<string[]>([]);
   const demoElapsedRef = useRef(0);
+  const nativeActiveRef = useRef(false);
+  const isPlayingRef = useRef(false);
+  const nativeMetersRef = useRef<MeterSnapshot | null>(null);
+  const latestDspRef = useRef({
+    dspOn: state.dspOn,
+    superDspOn: state.superDspOn,
+    profile: state.profile,
+    antiClipOn: state.adv.antiClipOn,
+    latencyMode: state.adv.latencyMode,
+    isAuditioningDry,
+  });
+
+  useEffect(() => {
+    nativeActiveRef.current = nativeActive;
+    isPlayingRef.current = isPlaying;
+    latestDspRef.current = {
+      dspOn: state.dspOn,
+      superDspOn: state.superDspOn,
+      profile: state.profile,
+      antiClipOn: state.adv.antiClipOn,
+      latencyMode: state.adv.latencyMode,
+      isAuditioningDry,
+    };
+  }, [nativeActive, isPlaying, state.dspOn, state.superDspOn, state.profile, state.adv.antiClipOn, state.adv.latencyMode, isAuditioningDry]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -222,34 +272,66 @@ export default function App() {
     const effectiveDspOn = state.dspOn && !isAuditioningDry;
     dspEngine.applySettings(effectiveDspOn, state.superDspOn, state.profile, state.adv.antiClipOn);
     if (nativeAvailable) {
-      void syncNativeSystemEqSettings(
+      syncNativeSystemEqSettings(
         effectiveDspOn,
         state.superDspOn,
         state.profile,
         state.adv.antiClipOn,
+        state.adv.latencyMode,
       );
     }
-  }, [state.dspOn, state.superDspOn, state.profile, state.adv.antiClipOn, isAuditioningDry, nativeAvailable]);
+  }, [
+    state.dspOn,
+    state.superDspOn,
+    state.profile,
+    state.adv.antiClipOn,
+    state.adv.latencyMode,
+    isAuditioningDry,
+    nativeAvailable,
+  ]);
 
-  // Restore running Android SystemEq status when returning from YouTube Music / Spotify
+  // Restore & re-attach Android SystemEq when returning from YouTube Music / Spotify
   useEffect(() => {
     if (!nativeAvailable) return;
     let alive = true;
-    const refresh = async () => {
-      const status = await getNativeSystemEqStatus();
+    const applyStatus = (status: Awaited<ReturnType<typeof getNativeSystemEqStatus>>) => {
       if (!alive || !status) return;
       setNativeActive(status.running);
       setNativeMode(status.mode);
       setNativeSessions(status.activeSessions);
+      setNativeHasControl(status.hasControl !== false);
+      setNativeVisualizerActive(Boolean(status.visualizerActive));
       if (status.running) {
         setExtActive(true);
         setExtLabel('ระบบทั้งเครื่อง (Android System EQ)');
+      } else {
+        nativeMetersRef.current = null;
       }
+    };
+    const refresh = async () => {
+      const status = await getNativeSystemEqStatus();
+      applyStatus(status);
     };
     void refresh();
     const onVis = () => {
       if (document.visibilityState === 'visible') {
-        void refresh();
+        void (async () => {
+          if (nativeActiveRef.current) {
+            const re = await reattachNativeSystemEq();
+            applyStatus(re);
+            const cur = latestDspRef.current;
+            syncNativeSystemEqSettings(
+              cur.dspOn && !cur.isAuditioningDry,
+              cur.superDspOn,
+              cur.profile,
+              cur.antiClipOn,
+              cur.latencyMode,
+              true,
+            );
+          } else {
+            await refresh();
+          }
+        })();
       }
     };
     document.addEventListener('visibilitychange', onVis);
@@ -258,6 +340,82 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVis);
     };
   }, [nativeAvailable]);
+
+  // Poll Android Visualizer(0) audio levels so beat-reactive lights dance to YouTube Music / Spotify
+  useEffect(() => {
+    if (!nativeAvailable || !nativeActive) {
+      nativeMetersRef.current = null;
+      return;
+    }
+    let alive = true;
+    const iv = window.setInterval(() => {
+      if (isPlayingRef.current || dspEngine.getExternalCaptureStatus().active) return;
+      void getNativeAudioLevels().then((levels) => {
+        if (!alive || !levels) return;
+        setNativeVisualizerActive(Boolean(levels.active));
+        if (!levels.active) {
+          nativeMetersRef.current = null;
+          return;
+        }
+        const rmsDb = levels.rms > 0.002 ? Math.max(-60, Math.min(0, 20 * Math.log10(levels.rms))) : -96;
+        const subRmsDb = levels.sub > 0.002 ? Math.max(-60, Math.min(0, 20 * Math.log10(levels.sub))) : -96;
+        const src10 = Array.isArray(levels.spectrum10) && levels.spectrum10.length > 0 ? levels.spectrum10 : new Array(10).fill(0);
+        const spec48 = Float32Array.from(resampleCurve(src10, 48).map((v) => Math.max(0, Math.min(1, v))));
+        nativeMetersRef.current = {
+          rmsDb,
+          peakDb: Math.min(0, rmsDb + 3),
+          subRmsDb,
+          subPeakDb: Math.min(0, subRmsDb + 3),
+          micDb: -96,
+          dominantHz: Math.round(60 + levels.mid * 900 + levels.high * 3200),
+          fps: 12,
+          spectrum: spec48,
+          clipWarning: levels.rms > 0.96,
+          feedbackDetected: false,
+          subEnergy: Math.max(0, Math.min(1, levels.sub)),
+          midEnergy: Math.max(0, Math.min(1, levels.mid)),
+          highEnergy: Math.max(0, Math.min(1, levels.high)),
+          beatPulse: Math.max(0, Math.min(1, levels.beat)),
+        };
+      });
+    }, 80);
+    return () => {
+      alive = false;
+      window.clearInterval(iv);
+    };
+  }, [nativeAvailable, nativeActive]);
+
+  // Real Screen Wake Lock API for state.adv.stayAwake
+  useEffect(() => {
+    const wlApi = (navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+    }).wakeLock;
+    if (!state.adv.stayAwake || !wlApi?.request) return;
+    let sentinel: { release: () => Promise<void> } | null = null;
+    let active = true;
+    const acquire = () => {
+      if (!active || document.visibilityState !== 'visible') return;
+      wlApi.request('screen').then((s) => {
+        if (!active) {
+          s.release().catch(() => {});
+          return;
+        }
+        sentinel = s;
+      }).catch(() => {
+        // Unsupported or battery-saver blocked
+      });
+    };
+    acquire();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') acquire();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVis);
+      sentinel?.release().catch(() => {});
+    };
+  }, [state.adv.stayAwake]);
 
   useEffect(() => {
     dspEngine.applyKtvSettings(state.ktv, state.adv.antiFeedbackGlobal, state.profile.mix.mic);
@@ -360,9 +518,13 @@ export default function App() {
     };
   }, []);
 
-  // Throttled 20fps metering loop (matches hardware console VU fps readout)
+  // Throttled 20fps metering loop (merges native Android Visualizer levels when active)
   useEffect(() => {
     const iv = window.setInterval(() => {
+      if (nativeActiveRef.current && !isPlayingRef.current && !dspEngine.getExternalCaptureStatus().active && nativeMetersRef.current) {
+        setMeters(nativeMetersRef.current);
+        return;
+      }
       const snap = dspEngine.sampleMeters();
       setMeters({
         ...snap,
@@ -725,8 +887,11 @@ export default function App() {
     if (nativeAvailable) {
       void stopNativeSystemEq();
     }
+    nativeMetersRef.current = null;
     setNativeActive(false);
     setNativeSessions(0);
+    setNativeHasControl(true);
+    setNativeVisualizerActive(false);
     setExtActive(false);
     setExtLabel('');
     setExtError(null);
@@ -750,16 +915,68 @@ export default function App() {
     setNativeActive(true);
     setNativeMode(res.mode);
     setNativeSessions(res.activeSessions);
+    setNativeHasControl(res.hasControl !== false);
+    setNativeVisualizerActive(Boolean(res.visualizerActive));
     setExtActive(true);
     setExtLabel('ระบบทั้งเครื่อง (Android System EQ)');
     setState((prev) => ({ ...prev, dspOn: true }));
-    void syncNativeSystemEqSettings(true, state.superDspOn, state.profile, state.adv.antiClipOn);
+    syncNativeSystemEqSettings(true, state.superDspOn, state.profile, state.adv.antiClipOn, state.adv.latencyMode, true);
     showToast('เปิด Android System EQ แล้ว · สลับไปเปิด YouTube Music / Spotify ได้เลย');
-  }, [extAccepted, showToast, state.adv.antiClipOn, state.profile, state.superDspOn]);
+  }, [extAccepted, showToast, state.adv.antiClipOn, state.adv.latencyMode, state.profile, state.superDspOn]);
+
+  const handleReattachNativeSystemEq = useCallback(async () => {
+    setExtBusy(true);
+    setExtError(null);
+    const res = await reattachNativeSystemEq();
+    setExtBusy(false);
+    if (!res) {
+      showToast('ดึงสิทธิ์เสียงไม่สำเร็จ (ใช้งานได้เฉพาะบน Android APK)');
+      return;
+    }
+    setNativeActive(res.running);
+    setNativeMode(res.mode);
+    setNativeSessions(res.activeSessions);
+    setNativeHasControl(res.hasControl !== false);
+    setNativeVisualizerActive(Boolean(res.visualizerActive));
+    if (res.running) {
+      syncNativeSystemEqSettings(
+        state.dspOn && !isAuditioningDry,
+        state.superDspOn,
+        state.profile,
+        state.adv.antiClipOn,
+        state.adv.latencyMode,
+        true,
+      );
+      showToast(res.hasControl === false ? 'ยังถูกแอปอื่นแย่งสิทธิ์คุมเสียง ลองปิด EQ เดิมของเครื่อง' : 'ดึงสิทธิ์คุมเสียงกลับมาและซิงก์ค่า EQ แล้ว');
+    } else {
+      showToast('ยังไม่ได้เปิดระบบปรับเสียงทั้งเครื่อง');
+    }
+  }, [isAuditioningDry, showToast, state.adv.antiClipOn, state.adv.latencyMode, state.dspOn, state.profile, state.superDspOn]);
 
   const handleOpenAndroidSettings = useCallback(() => {
     void openAndroidAppSettings();
   }, []);
+
+  const handleOpenAndroidBatterySettings = useCallback(() => {
+    void openAndroidBatterySettings();
+  }, []);
+
+  const handleOpenAndroidEqPanel = useCallback(() => {
+    void openAndroidSystemEqPanel();
+  }, []);
+
+  const handleCycleEqLights = useCallback(() => {
+    const order: EqLightMode[] = ['BEAT', 'SPECTRUM', 'SUB', 'OFF'];
+    setState((prev) => {
+      const current: EqLightMode = prev.adv.eqLightsOn ? prev.adv.eqLightsMode : 'OFF';
+      const next = order[(order.indexOf(current) + 1) % order.length];
+      showToast(next === 'OFF' ? 'ปิดไฟ EQ ตามจังหวะแล้ว' : `เปลี่ยนโหมดไฟ EQ เป็น ${next}`);
+      return {
+        ...prev,
+        adv: { ...prev.adv, eqLightsOn: next !== 'OFF', eqLightsMode: next },
+      };
+    });
+  }, [showToast]);
 
   const handleStartExternalCapture = useCallback(
     async (mode: 'display' | 'input') => {
@@ -791,6 +1008,9 @@ export default function App() {
   );
 
   const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
+
+  const hasLiveAudio =
+    isPlaying || extActive || Boolean(activeTestSignal) || state.ktv.micOn || (nativeActive && nativeVisualizerActive);
 
   // Bass flash safe subtle border glow on root when enabled in PARTY
   const subEnergy = Math.max(0, (meters.subRmsDb + 45) / 45);
@@ -837,6 +1057,13 @@ export default function App() {
         clipWarning={meters.clipWarning}
         lang={state.adv.language}
         locked={locked}
+        meters={meters}
+        eqLightsOn={state.adv.eqLightsOn}
+        eqLightsMode={state.adv.eqLightsMode}
+        onCycleEqLights={handleCycleEqLights}
+        hasLiveAudio={hasLiveAudio}
+        nativeActive={nativeActive}
+        nativeHasControl={nativeHasControl}
       />
 
       {!state.dspOn && (
@@ -923,6 +1150,9 @@ export default function App() {
                 setExtModalOpen(true);
               }
             }}
+            eqLightsOn={state.adv.eqLightsOn}
+            eqLightsMode={state.adv.eqLightsMode}
+            hasLiveAudio={hasLiveAudio}
           />
         )}
 
@@ -931,6 +1161,10 @@ export default function App() {
             eq={state.profile.eq}
             locked={locked}
             sweepActive={activeTestSignal === 'SWEEP'}
+            meters={meters}
+            eqLightsOn={state.adv.eqLightsOn}
+            eqLightsMode={state.adv.eqLightsMode}
+            hasLiveAudio={hasLiveAudio}
             onUpdateEq={handleUpdateEq}
             onSetBand={handleSetEqBand}
             onToggleSweep={() => handleToggleTestSignal('SWEEP')}
@@ -954,7 +1188,15 @@ export default function App() {
         )}
 
         {activeTab === 'FX' && (
-          <FxScreen fx={state.profile.fx} locked={locked} onUpdateFx={handleUpdateFx} />
+          <FxScreen
+            fx={state.profile.fx}
+            locked={locked}
+            meters={meters}
+            eqLightsOn={state.adv.eqLightsOn}
+            eqLightsMode={state.adv.eqLightsMode}
+            hasLiveAudio={hasLiveAudio}
+            onUpdateFx={handleUpdateFx}
+          />
         )}
 
         {activeTab === 'DYN' && (
@@ -1060,6 +1302,7 @@ export default function App() {
             shuffleOn={shuffleOn}
             repeatMode={repeatMode}
             meters={meters}
+            hasLiveAudio={hasLiveAudio}
             onAddFiles={handleAddFiles}
             onAddYoutubeLink={(url, title) => {
               const item: TrackItem = {
@@ -1194,7 +1437,7 @@ export default function App() {
         {activeTab === 'RTA' && (
           <RtaScreen
             meters={meters}
-            isPlaying={isPlaying || extActive}
+            isPlaying={hasLiveAudio}
             onOpenFullscreen={() => setFullscreenViz(true)}
           />
         )}
@@ -1356,6 +1599,8 @@ export default function App() {
         nativeActive={nativeActive}
         nativeMode={nativeMode}
         nativeSessions={nativeSessions}
+        nativeHasControl={nativeHasControl}
+        nativeVisualizerActive={nativeVisualizerActive}
         meters={meters}
         onAcceptChange={(accepted) => {
           setExtAccepted(accepted);
@@ -1363,7 +1608,10 @@ export default function App() {
         }}
         onStartCapture={handleStartExternalCapture}
         onStartNativeSystemEq={handleStartNativeSystemEq}
+        onReattachNativeSystemEq={handleReattachNativeSystemEq}
         onOpenAndroidSettings={handleOpenAndroidSettings}
+        onOpenAndroidBatterySettings={handleOpenAndroidBatterySettings}
+        onOpenAndroidEqPanel={handleOpenAndroidEqPanel}
         onStopCapture={handleStopExternalCapture}
         onClose={() => setExtModalOpen(false)}
       />

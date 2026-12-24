@@ -5,6 +5,7 @@ import {
   calculateAntiClipTrimDb,
   clampFinite,
   combinedParametricDb,
+  computeBeatEnergy,
   crossoverMagnitudeDb,
   dbToLinear,
   decodePresetPayload,
@@ -157,4 +158,87 @@ test('buildNativeSystemEqPayload produces clamped 10-band Android DSP values', (
   const bypass = buildNativeSystemEqPayload(false, false, p, false);
   assert.equal(bypass.enabled, false);
 });
+
+test('computeBeatEnergy handles empty, flat, and kick onset spikes', () => {
+  const empty = computeBeatEnergy([], 0.5, 0.5);
+  assert.equal(empty.subEnergy, 0);
+  assert.equal(empty.beatPulse < 0.5, true);
+
+  const flat = computeBeatEnergy(new Array(48).fill(0.2), 0.2, 0.1);
+  assert.equal(flat.subEnergy > 0.15 && flat.subEnergy < 0.35, true);
+  assert.equal(flat.midEnergy > 0.2, true);
+  assert.equal(flat.highEnergy > 0.2, true);
+
+  const kickSpec = new Array(48).fill(0.1);
+  for (let i = 0; i < 8; i++) kickSpec[i] = 0.9;
+  const kick = computeBeatEnergy(kickSpec, 0.15, 0.1);
+  assert.equal(kick.subEnergy > 0.85, true);
+  assert.equal(kick.beatPulse > 0.9, true);
+});
+
+test('buildNativeSystemEqPayload maps PAR, Tone, XOV, Party, DYN, 20*log10 gain, and latencyMode', () => {
+  const p = createDefaultProfile();
+  p.eq.enabled = false;
+  p.paramOn = true;
+  p.mix.param = 100;
+  p.paramPoints = [
+    { id: 1, freq: 1000, gain: 8, q: 1.4, type: 'PEAK', enabled: true },
+  ];
+  p.fx.toneOn = true;
+  p.fx.toneVal = 10; // bright tilt
+  p.xov.sendOn = true;
+  p.xov.sendPct = 100;
+  p.mix.xov = 100;
+  p.xov.highPassOn = true;
+  p.xov.highPassHz = 120;
+  p.xov.highPassSlope = 24;
+  p.party.killHigh = false;
+  p.party.djFilter = -0.8; // LPF cuts highs
+  p.dyn.lowMidFreq = 260;
+  p.dyn.midHighFreq = 4200;
+  p.dyn.low.gain = 3.5;
+  p.dyn.gateOn = true;
+  p.dyn.gateThresh = -48;
+  p.dyn.gateRatio = 4;
+  p.dyn.limiterReleaseMs = 120;
+  p.mix.main = 50; // ~ -6.0 dB under 20*log10(0.5)
+  p.mix.master = 1;
+  p.mix.preampDb = 0;
+  p.dyn.gainAllDb = 0;
+  p.eq.lVolDb = 0;
+  p.eq.rVolDb = 0;
+  p.spa.lVolDb = 0;
+  p.spa.rVolDb = 0;
+
+  const fast = buildNativeSystemEqPayload(true, false, p, false, 'FAST');
+  assert.equal(fast.frameDurationMs, 10);
+  assert.equal(fast.mbcLowMidHz, 260);
+  assert.equal(fast.mbcMidHighHz, 4200);
+  assert.equal(fast.mbcGain[0], 3.5);
+  assert.equal(fast.gateEnabled, true);
+  assert.equal(fast.gateThreshDb, -48);
+  assert.equal(fast.gateRatio, 4);
+  assert.equal(fast.limiterReleaseMs, 120);
+  // 20*log10(0.5) ≈ -6.02 dB (not -3.6 dB from 12*log10!)
+  assert.equal(fast.preGainDb <= -5.8 && fast.preGainDb >= -6.2, true);
+  // 1kHz band (idx 5) boosted by PAR
+  assert.equal(fast.bands10Db[5] > 4, true);
+  // 31Hz band (idx 0) attenuated by XOV HPF + negative tone
+  assert.equal(fast.bands10Db[0] < -6, true);
+  // DJ LPF cuts highs relative to bright tone
+  const noDj = structuredClone(p);
+  noDj.party.djFilter = 0;
+  const brightOnly = buildNativeSystemEqPayload(true, false, noDj, false, 'HI-RES');
+  assert.equal(brightOnly.frameDurationMs, 20);
+  assert.equal(fast.bands10Db[9] < brightOnly.bands10Db[9] - 5, true);
+
+  // Party Solo Bass kills mid & high bands
+  const solo = structuredClone(p);
+  solo.party.soloBass = true;
+  solo.party.djFilter = 0;
+  const soloPayload = buildNativeSystemEqPayload(true, false, solo, false, 'MID');
+  assert.equal(soloPayload.frameDurationMs, 15);
+  assert.equal(soloPayload.bands10Db[5] < -5, true);
+});
+
 

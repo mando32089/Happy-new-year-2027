@@ -25,6 +25,7 @@ interface SongScreenProps {
   shuffleOn: boolean;
   repeatMode: RepeatMode;
   meters: MeterSnapshot;
+  hasLiveAudio?: boolean;
   onAddFiles: (files: FileList | null) => void;
   onAddYoutubeLink: (url: string, title: string) => void;
   extActive: boolean;
@@ -52,6 +53,7 @@ export function SongScreen({
   shuffleOn,
   repeatMode,
   meters,
+  hasLiveAudio = false,
   onAddFiles,
   onAddYoutubeLink,
   extActive,
@@ -84,9 +86,10 @@ export function SongScreen({
   };
 
   const bars = 32;
+  const liveViz = isPlaying || hasLiveAudio;
   const barValues = Array.from({ length: bars }, (_, i) => {
     const srcIdx = Math.min(meters.spectrum.length - 1, Math.floor((i / bars) * meters.spectrum.length));
-    return isPlaying ? Math.max(0.03, meters.spectrum[srcIdx] ?? 0) : 0;
+    return liveViz ? Math.max(0.03, meters.spectrum[srcIdx] ?? 0) : 0;
   });
 
   return (
@@ -256,7 +259,7 @@ export function SongScreen({
       {/* Split Main Body: Playlist + LED Spectrum */}
       <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2">
         {showPlaylist && (
-          <div className="hw-panel-deep rounded-xl md:w-[46%] min-h-[140px] p-2 overflow-y-auto hw-scroll flex flex-col gap-1">
+          <div className="hw-panel-deep rounded-xl md:w-[46%] min-h-[140px] short:min-h-0 p-2 short:p-1.5 overflow-y-auto hw-scroll flex flex-col gap-1 short:gap-0.5">
             {tracks.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-xs gap-2 p-6">
                 <span>ยังไม่มีเพลงในเพลย์ลิสต์</span>
@@ -274,7 +277,7 @@ export function SongScreen({
                 return (
                   <div
                     key={t.id}
-                    className={`rounded-lg px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
+                    className={`rounded-lg px-3 py-2 short:px-2.5 short:py-1 flex items-center justify-between gap-2 transition-colors ${
                       active
                         ? 'bg-[#172830] border border-cyan-500/50 text-cyan-200'
                         : 'bg-[#0f141b] border border-[#1f2937] text-slate-200 hover:border-slate-500'
@@ -314,11 +317,11 @@ export function SongScreen({
         <button
           type="button"
           onClick={cycleViz}
-          className="hw-panel-deep rounded-xl flex-1 min-h-[160px] p-3 relative flex flex-col justify-between cursor-pointer text-left"
+          className="hw-panel-deep rounded-xl flex-1 min-h-[160px] short:min-h-0 p-3 short:p-2 relative flex flex-col justify-between cursor-pointer text-left"
           aria-label="แตะเพื่อเปลี่ยนแบบสเปกตรัม"
         >
           <div className="text-center text-xs text-slate-300 font-medium">
-            {isPlaying
+            {liveViz
               ? `สเปกตรัมสด · โหมด ${vizMode} · แตะเพื่อเปลี่ยนแบบ`
               : 'เปิดเพลงแล้วจะเห็นสเปกตรัม · แตะเพื่อเปลี่ยนแบบ'}
           </div>
@@ -337,7 +340,7 @@ export function SongScreen({
                           ? s === Math.max(0, lit - 1) || (s < lit && s % 2 === 0)
                           : s < lit;
                     const color =
-                      s === 0 && !isPlaying
+                      s === 0 && !liveViz
                         ? '#cbd5e1'
                         : s > 12
                           ? '#f472b6'
@@ -349,8 +352,8 @@ export function SongScreen({
                         key={s}
                         className="w-full flex-1 rounded-[1px]"
                         style={{
-                          backgroundColor: s === 0 && !isPlaying ? '#d1d5db' : isLit ? color : '#141a23',
-                          opacity: s === 0 && !isPlaying ? 0.9 : isLit ? 0.95 : 0.75,
+                          backgroundColor: s === 0 && !liveViz ? '#d1d5db' : isLit ? color : '#141a23',
+                          opacity: s === 0 && !liveViz ? 0.9 : isLit ? 0.95 : 0.75,
                         }}
                       />
                     );

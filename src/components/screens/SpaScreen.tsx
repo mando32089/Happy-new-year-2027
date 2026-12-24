@@ -123,7 +123,7 @@ export function SpaScreen({
           ref={padRef}
           onPointerDown={(e) => {
             dragging.current = true;
-            e.currentTarget.setPointerCapture(e.pointerId);
+            try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
             updateImageFromPointer(e.clientX, e.clientY);
           }}
           onPointerMove={(e) => dragging.current && updateImageFromPointer(e.clientX, e.clientY)}

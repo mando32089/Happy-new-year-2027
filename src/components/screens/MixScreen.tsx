@@ -14,9 +14,10 @@ import {
   Timer,
   Unlock,
 } from 'lucide-react';
-import { DspProfile, FxState, MeterSnapshot, MixSends, PresetRecord, SpaState, XovState } from '../../types/dsp';
+import { DspProfile, EqLightMode, FxState, MeterSnapshot, MixSends, PresetRecord, SpaState, XovState } from '../../types/dsp';
 import { formatDb } from '../../audio/dspMath';
 import { AccentColor, LedDot, ScrewCorners, VerticalFader } from '../HardwareControls';
+import { moduleGlowShadow } from '../BeatLightBar';
 
 interface MixScreenProps {
   profile: DspProfile;
@@ -55,6 +56,9 @@ interface MixScreenProps {
   onToggleDsp: () => void;
   extActive: boolean;
   onToggleExt: () => void;
+  eqLightsOn?: boolean;
+  eqLightsMode?: EqLightMode;
+  hasLiveAudio?: boolean;
 }
 
 interface StripDef {
@@ -114,9 +118,17 @@ export function MixScreen({
   onToggleDsp,
   extActive,
   onToggleExt,
+  eqLightsOn = true,
+  eqLightsMode = 'BEAT',
+  hasLiveAudio = false,
 }: MixScreenProps) {
   const { mix, fx, xov, spa } = profile;
   const sigNorm = Math.max(0, Math.min(1, (meters.rmsDb + 60) / 60));
+  const subE = meters.subEnergy ?? Math.max(0, Math.min(1, (meters.subRmsDb + 50) / 50));
+  const midE = meters.midEnergy ?? sigNorm;
+  const highE = meters.highEnergy ?? sigNorm * 0.7;
+  const beatE = meters.beatPulse ?? subE;
+  const lightsActive = eqLightsOn && eqLightsMode !== 'OFF' && (hasLiveAudio || isPlaying || micOn || extActive);
   const earHasCurve = Array.isArray(profile.earTuneCurve) && profile.earTuneCurve.some((v) => Math.abs(v) > 0.05);
 
   const strips: StripDef[] = [
@@ -491,9 +503,13 @@ export function MixScreen({
 
   const renderStrip = (s: StripDef) => {
     const val = s.getValue();
+    const isSubStrip = s.id === 'subBass' || s.id === 'bassPunch' || s.id === 'subsonic' || s.id === 'lowTrimDb';
+    const isHighStrip = s.id === 'highTrimDb' || s.id === 'eq60' || s.id === 'eq45';
+    const bandEnergy = isSubStrip ? subE : isHighStrip ? highE : s.isMaster ? beatE : midE;
+    const meterBase = lightsActive && dspOn ? Math.max(sigNorm * 0.75, bandEnergy) : sigNorm;
     const level = s.isMic
       ? Math.max(0, (meters.micDb + 60) / 60)
-      : sigNorm * (s.active ? Math.min(1, Math.max(0, (val - s.min) / Math.max(1e-6, s.max - s.min))) : 0.05);
+      : meterBase * (s.active ? Math.min(1, Math.max(0.2, (val - s.min) / Math.max(1e-6, s.max - s.min))) : 0.05);
 
     const accentHex =
       s.color === 'cyan'
@@ -510,17 +526,27 @@ export function MixScreen({
                   ? '#f472b6'
                   : '#f87171';
 
+    const stripGlow = moduleGlowShadow(lightsActive, s.active && (s.isMic ? micOn : dspOn), bandEnergy, accentHex);
+
     return (
       <div
         key={s.id}
-        className="hw-panel relative rounded-lg px-1.5 pt-4 pb-2 flex flex-col items-center justify-between min-w-[74px] w-[74px] sm:w-[78px] shrink-0"
+        className="hw-panel relative rounded-lg px-1.5 pt-4 pb-2 flex flex-col items-center justify-between min-w-[74px] w-[74px] sm:w-[78px] shrink-0 transition-shadow duration-75"
+        style={{
+          boxShadow: stripGlow,
+          borderColor: lightsActive && s.active && dspOn && bandEnergy > 0.25 ? `${accentHex}99` : undefined,
+        }}
       >
         <ScrewCorners />
 
-        {/* Top accent bar */}
+        {/* Top accent bar with live pulse */}
         <span
-          className="block w-5 h-[3px] rounded-full mb-1"
-          style={{ backgroundColor: accentHex, opacity: s.active ? 1 : 0.35 }}
+          className="block w-6 h-[3px] rounded-full mb-1"
+          style={{
+            backgroundColor: accentHex,
+            opacity: s.active ? 1 : 0.3,
+            boxShadow: lightsActive && s.active && dspOn && bandEnergy > 0.15 ? `0 0 ${Math.round(4 + bandEnergy * 10)}px ${accentHex}` : 'none',
+          }}
         />
 
         <div className="text-center leading-tight mb-1">
@@ -559,7 +585,7 @@ export function MixScreen({
             label={`${s.title} fader`}
             color={s.color}
             capStyle={s.capStyle ?? 'metal'}
-            meterLevel={isPlaying || micOn || extActive ? level : 0}
+            meterLevel={isPlaying || micOn || extActive || hasLiveAudio ? level : 0}
             heightClass="h-full"
             disabled={locked}
             onChange={s.onChange}

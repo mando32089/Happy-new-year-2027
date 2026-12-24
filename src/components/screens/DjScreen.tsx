@@ -286,7 +286,8 @@ export function DjScreen() {
           value={crossfade}
           aria-label="DJ Crossfader A to B"
           onChange={(e) => setCrossfade(parseFloat(e.target.value))}
-          className="hw-slider flex-1"
+          className="hw-slider hw-slider-cyan flex-1"
+          style={{ ['--pct' as string]: `${crossfade * 100}%` }}
         />
         <span className="font-display font-bold text-sm short:text-xs text-amber-300">B</span>
         <button

@@ -8,6 +8,7 @@ import {
 import {
   calculateAntiClipTrimDb,
   clampFinite,
+  computeBeatEnergy,
   dbToLinear,
   EQ_FREQUENCIES,
   linearToDb,
@@ -145,6 +146,9 @@ class DspEngine {
   private compLowNode: DynamicsCompressorNode | null = null;
   private compMidNode: DynamicsCompressorNode | null = null;
   private compHighNode: DynamicsCompressorNode | null = null;
+  private compLowGain: GainNode | null = null;
+  private compMidGain: GainNode | null = null;
+  private compHighGain: GainNode | null = null;
   private mbcSumNode: GainNode | null = null;
   private limiterNode: DynamicsCompressorNode | null = null;
   private masterGainNode: GainNode | null = null;
@@ -213,6 +217,8 @@ class DspEngine {
   private lastFrameTs = 0;
   private smoothedFps = 60;
   private lastEqCount = 0;
+  private prevSubEnergy = 0;
+  private prevBeatPulse = 0;
 
   // State cache
   private currentDspOn = false;
@@ -447,6 +453,10 @@ class DspEngine {
     this.compHighNode = ctx.createDynamicsCompressor();
     this.compHighNode.knee.value = 12;
 
+    this.compLowGain = ctx.createGain();
+    this.compMidGain = ctx.createGain();
+    this.compHighGain = ctx.createGain();
+
     this.mbcSumNode = ctx.createGain();
 
     this.limiterNode = ctx.createDynamicsCompressor();
@@ -557,16 +567,19 @@ class DspEngine {
 
     this.gateGainNode.connect(this.mbcLowLp);
     this.mbcLowLp.connect(this.compLowNode);
-    this.compLowNode.connect(this.mbcWetGain);
+    this.compLowNode.connect(this.compLowGain);
+    this.compLowGain.connect(this.mbcWetGain);
 
     this.gateGainNode.connect(this.mbcMidHp);
     this.mbcMidHp.connect(this.mbcMidLp);
     this.mbcMidLp.connect(this.compMidNode);
-    this.compMidNode.connect(this.mbcWetGain);
+    this.compMidNode.connect(this.compMidGain);
+    this.compMidGain.connect(this.mbcWetGain);
 
     this.gateGainNode.connect(this.mbcHighHp);
     this.mbcHighHp.connect(this.compHighNode);
-    this.compHighNode.connect(this.mbcWetGain);
+    this.compHighNode.connect(this.compHighGain);
+    this.compHighGain.connect(this.mbcWetGain);
 
     this.mbcWetGain.connect(this.mbcSumNode);
     this.mbcSumNode.connect(this.limiterNode);
@@ -659,12 +672,19 @@ class DspEngine {
         nodeR?.gain.setTargetAtTime(gOff, now, tau);
         return;
       }
+      const sampleLinear = (arr: number[], pos: number): number => {
+        if (arr.length === 0) return 0;
+        const lo = Math.floor(pos);
+        const hi = Math.min(arr.length - 1, lo + 1);
+        const frac = pos - lo;
+        const vLo = clampFinite(arr[lo], -15, 15, 0);
+        const vHi = clampFinite(arr[hi], -15, 15, 0);
+        return vLo + (vHi - vLo) * frac;
+      };
       const posL = srcL.length > 1 ? (i / (this.eqNodesL.length - 1)) * (srcL.length - 1) : 0;
-      const idxL = Math.min(srcL.length - 1, Math.round(posL));
       const posR = srcR.length > 1 ? (i / (this.eqNodesL.length - 1)) * (srcR.length - 1) : 0;
-      const idxR = Math.min(srcR.length - 1, Math.round(posR));
-      const vL = clampFinite(srcL[idxL], -15, 15, 0);
-      const vR = clampFinite(srcR[idxR], -15, 15, 0);
+      const vL = sampleLinear(srcL, posL);
+      const vR = sampleLinear(srcR, posR);
       nodeL.gain.setTargetAtTime(clampFinite(vL * eqScale + fineBoost + autoOffset + earOffset, -18, 18, 0), now, tau);
       nodeR?.gain.setTargetAtTime(clampFinite(vR * eqScale + fineBoost + autoOffset + earOffset, -18, 18, 0), now, tau);
     });
@@ -821,23 +841,38 @@ class DspEngine {
     this.gainLNode?.gain.setTargetAtTime(lGain, now, tau);
     this.gainRNode?.gain.setTargetAtTime(rGain, now, tau);
 
-    // Dynamics: real 3-band Multiband Compressor + brickwall limiter
+    // Dynamics: real 3-band Multiband Compressor (dynamic crossovers + per-band makeup gain) + brickwall limiter
     const { dyn } = profile;
+    const lowMidHz = clampFinite(dyn.lowMidFreq, 80, 800, 200);
+    const midHighHz = clampFinite(dyn.midHighFreq, 1200, 8000, 3000);
+    this.mbcLowLp?.frequency.setTargetAtTime(lowMidHz, now, tau);
+    this.mbcMidHp?.frequency.setTargetAtTime(lowMidHz, now, tau);
+    this.mbcMidLp?.frequency.setTargetAtTime(midHighHz, now, tau);
+    this.mbcHighHp?.frequency.setTargetAtTime(midHighHz, now, tau);
+
     if (this.mbcBypassGain && this.mbcWetGain) {
       this.mbcBypassGain.gain.setTargetAtTime(dyn.compOn ? 0 : 1, now, tau);
       this.mbcWetGain.gain.setTargetAtTime(dyn.compOn ? 1 : 0, now, tau);
     }
-    const applyBand = (node: DynamicsCompressorNode | null, band: typeof dyn.low) => {
-      if (!node) return;
-      node.threshold.setTargetAtTime(clampFinite(band.thresh, -60, 0, -22), now, tau);
-      node.ratio.setTargetAtTime(clampFinite(band.ratio, 1, 20, 2), now, tau);
-      node.attack.setTargetAtTime(clampFinite(band.attack / 1000, 0.001, 0.5, 0.02), now, tau);
-      node.release.setTargetAtTime(clampFinite(band.release / 1000, 0.02, 1, 0.15), now, tau);
+    const applyBand = (
+      node: DynamicsCompressorNode | null,
+      gainNode: GainNode | null,
+      band: typeof dyn.low,
+    ) => {
+      if (node) {
+        node.threshold.setTargetAtTime(clampFinite(band.thresh, -60, 0, -22), now, tau);
+        node.ratio.setTargetAtTime(clampFinite(band.ratio, 1, 20, 2), now, tau);
+        node.attack.setTargetAtTime(clampFinite(band.attack / 1000, 0.001, 0.5, 0.02), now, tau);
+        node.release.setTargetAtTime(clampFinite(band.release / 1000, 0.02, 1, 0.15), now, tau);
+      }
+      if (gainNode) {
+        gainNode.gain.setTargetAtTime(dbToLinear(clampFinite(band.gain, -12, 12, 0)), now, tau);
+      }
     };
     if (dyn.compOn) {
-      applyBand(this.compLowNode, dyn.low);
-      applyBand(this.compMidNode, dyn.mid);
-      applyBand(this.compHighNode, dyn.high);
+      applyBand(this.compLowNode, this.compLowGain, dyn.low);
+      applyBand(this.compMidNode, this.compMidGain, dyn.mid);
+      applyBand(this.compHighNode, this.compHighGain, dyn.high);
     }
     if (this.limiterNode) {
       if (dyn.limiterOn) {
@@ -879,6 +914,11 @@ class DspEngine {
       this.mediaSourceNode.connect(this.inputBus);
     }
     if (this.audioEl.src !== url) {
+      if (!url.startsWith('blob:')) {
+        this.audioEl.crossOrigin = 'anonymous';
+      } else {
+        this.audioEl.removeAttribute('crossorigin');
+      }
       this.audioEl.src = url;
     }
     this.audioEl.play().catch(() => {});
@@ -1606,6 +1646,16 @@ class DspEngine {
     lowTrimDb: number;
     eqL0Db: number;
     extActive: boolean;
+    mbcLowMidHz: number;
+    mbcMidHighHz: number;
+    compLowGainDb: number;
+    compMidGainDb: number;
+    compHighGainDb: number;
+    gateGain: number;
+    xovHpHz: number;
+    xovLpHz: number;
+    djFilterType: string;
+    subPhaseGain: number;
   } {
     return {
       ctxState: this.ctx?.state ?? 'uninitialized',
@@ -1616,6 +1666,16 @@ class DspEngine {
       lowTrimDb: this.lowTrimNode?.gain.value ?? 0,
       eqL0Db: this.eqNodesL[0]?.gain.value ?? 0,
       extActive: Boolean(this.extStream),
+      mbcLowMidHz: this.mbcLowLp?.frequency.value ?? 200,
+      mbcMidHighHz: this.mbcMidLp?.frequency.value ?? 3000,
+      compLowGainDb: linearToDb(this.compLowGain?.gain.value ?? 1),
+      compMidGainDb: linearToDb(this.compMidGain?.gain.value ?? 1),
+      compHighGainDb: linearToDb(this.compHighGain?.gain.value ?? 1),
+      gateGain: this.gateGainNode?.gain.value ?? 1,
+      xovHpHz: this.xovHpNode?.frequency.value ?? 10,
+      xovLpHz: this.xovLpNode?.frequency.value ?? 22000,
+      djFilterType: this.djFilterNode?.type ?? 'allpass',
+      subPhaseGain: this.subInvertGain?.gain.value ?? 0,
     };
   }
 
@@ -1633,6 +1693,8 @@ class DspEngine {
 
     if (!this.analyser || !this.subAnalyser || !this.ctx || this.ctx.state !== 'running') {
       this.spectrumOut.fill(0);
+      this.prevSubEnergy *= 0.85;
+      this.prevBeatPulse *= 0.78;
       return {
         rmsDb: -96,
         peakDb: -96,
@@ -1644,6 +1706,10 @@ class DspEngine {
         spectrum: this.spectrumOut,
         clipWarning: false,
         feedbackDetected: false,
+        subEnergy: 0,
+        midEnergy: 0,
+        highEnergy: 0,
+        beatPulse: 0,
       };
     }
 
@@ -1705,6 +1771,10 @@ class DspEngine {
     const rmsDb = linearToDb(rms);
     this.lastDominantHz = dominantHz;
 
+    const energies = computeBeatEnergy(this.spectrumOut, this.prevSubEnergy, this.prevBeatPulse);
+    this.prevSubEnergy = this.prevSubEnergy * 0.65 + energies.subEnergy * 0.35;
+    this.prevBeatPulse = energies.beatPulse;
+
     // Gentle real-time noise gate envelope follower when enabled
     if (this.gateGainNode && this.currentProfile) {
       const { dyn } = this.currentProfile;
@@ -1734,6 +1804,10 @@ class DspEngine {
       spectrum: this.spectrumOut,
       clipWarning: peakDb > -0.4,
       feedbackDetected,
+      subEnergy: energies.subEnergy,
+      midEnergy: energies.midEnergy,
+      highEnergy: energies.highEnergy,
+      beatPulse: energies.beatPulse,
     };
   }
 

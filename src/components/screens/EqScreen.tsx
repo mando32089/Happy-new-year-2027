@@ -1,5 +1,5 @@
-import React from 'react';
-import { EqBandCount, EqState } from '../../types/dsp';
+import React, { useRef } from 'react';
+import { EqBandCount, EqLightMode, EqState, MeterSnapshot } from '../../types/dsp';
 import { EQ_FREQUENCIES, formatDb, formatFreq } from '../../audio/dspMath';
 import { LedDot, ScrewCorners, VerticalFader } from '../HardwareControls';
 
@@ -7,6 +7,10 @@ interface EqScreenProps {
   eq: EqState;
   locked: boolean;
   sweepActive: boolean;
+  meters: MeterSnapshot;
+  eqLightsOn: boolean;
+  eqLightsMode: EqLightMode;
+  hasLiveAudio: boolean;
   onUpdateEq: (patch: Partial<EqState>) => void;
   onSetBand: (channel: 'L' | 'R', index: number, value: number) => void;
   onToggleSweep: () => void;
@@ -20,6 +24,10 @@ export function EqScreen({
   eq,
   locked,
   sweepActive,
+  meters,
+  eqLightsOn,
+  eqLightsMode,
+  hasLiveAudio,
   onUpdateEq,
   onSetBand,
   onToggleSweep,
@@ -29,6 +37,10 @@ export function EqScreen({
   const freqs = EQ_FREQUENCIES[eq.activeBandCount];
   const bandsL = eq.bandsL[eq.activeBandCount] ?? new Array(eq.activeBandCount).fill(0);
   const bandsR = eq.bandsR[eq.activeBandCount] ?? new Array(eq.activeBandCount).fill(0);
+  const draggingBandRef = useRef<string | null>(null);
+  const lightsActive = eqLightsOn && eqLightsMode !== 'OFF' && eq.enabled && hasLiveAudio;
+  const subBeat = meters.beatPulse ?? 0;
+  const chMeterNorm = Math.max(0, Math.min(1, (meters.rmsDb + 60) / 60));
 
   return (
     <div className="flex flex-col h-full min-h-full gap-2 p-2 pb-2 short:gap-1 short:p-1.5 short:pb-1.5">
@@ -141,6 +153,7 @@ export function EqScreen({
               defaultValue={0}
               label="Left Channel Volume"
               color="cyan"
+              meterLevel={lightsActive ? chMeterNorm : 0}
               heightClass="h-full min-h-[96px] short:min-h-[54px]"
               disabled={locked}
               onChange={(v) => onUpdateEq({ lVolDb: v })}
@@ -181,16 +194,28 @@ export function EqScreen({
                   {freqs.map((hz, i) => {
                     const val = values[i] ?? 0;
                     const norm = Math.max(0, Math.min(1, (val + 12) / 24));
+                    const bandKey = `${ch}_${hz}_${i}`;
+                    const specIdx = Math.min(
+                      meters.spectrum.length - 1,
+                      Math.floor((i / Math.max(1, freqs.length - 1)) * (meters.spectrum.length - 1)),
+                    );
+                    const binEnergy = lightsActive
+                      ? eqLightsMode === 'SUB'
+                        ? Math.max(0, (meters.subEnergy ?? 0) * (1 - (i / Math.max(1, freqs.length)) * 0.65))
+                        : Math.max(meters.spectrum[specIdx] ?? 0, eqLightsMode === 'BEAT' ? subBeat * 0.4 : 0)
+                      : 0;
+                    const glowPx = Math.round(binEnergy * 12);
+                    const barHeightPct = Math.round(Math.min(100, binEnergy * 105));
                     return (
                       <div
-                        key={`${ch}_${hz}_${i}`}
+                        key={bandKey}
                         className="flex flex-col items-center justify-between flex-1 min-w-[28px] max-w-[44px] h-full py-0.5"
                       >
                         <span className={`font-mono-tech text-[10px] short:text-[8px] font-semibold leading-none ${accentText}`}>
                           {val > 0 ? `+${Number.isInteger(val) ? val : val.toFixed(1)}` : Number.isInteger(val) ? val : val.toFixed(1)}
                         </span>
 
-                        {/* Vertical slider slot (full-height interactive drag) */}
+                        {/* Vertical slider slot (full-height interactive drag, reliable on mobile touch) */}
                         <div
                           role="slider"
                           tabIndex={locked || !eq.enabled ? -1 : 0}
@@ -203,18 +228,25 @@ export function EqScreen({
                           onPointerDown={(e) => {
                             if (locked || !eq.enabled) return;
                             e.preventDefault();
-                            e.currentTarget.setPointerCapture(e.pointerId);
+                            draggingBandRef.current = bandKey;
+                            try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                             const rect = e.currentTarget.getBoundingClientRect();
                             const frac = 1 - Math.max(0, Math.min(1, (e.clientY - (rect.top + 6)) / Math.max(1, rect.height - 12)));
                             const next = Math.round((frac * 24 - 12) * 2) / 2;
                             onSetBand(ch, i, Math.max(-12, Math.min(12, next)));
                           }}
                           onPointerMove={(e) => {
-                            if (locked || !eq.enabled || !e.buttons) return;
+                            if (locked || !eq.enabled || draggingBandRef.current !== bandKey) return;
                             const rect = e.currentTarget.getBoundingClientRect();
                             const frac = 1 - Math.max(0, Math.min(1, (e.clientY - (rect.top + 6)) / Math.max(1, rect.height - 12)));
                             const next = Math.round((frac * 24 - 12) * 2) / 2;
                             onSetBand(ch, i, Math.max(-12, Math.min(12, next)));
+                          }}
+                          onPointerUp={() => {
+                            draggingBandRef.current = null;
+                          }}
+                          onPointerCancel={() => {
+                            draggingBandRef.current = null;
                           }}
                           onDoubleClick={() => !locked && eq.enabled && onSetBand(ch, i, 0)}
                           onKeyDown={(e) => {
@@ -234,6 +266,18 @@ export function EqScreen({
                             locked || !eq.enabled ? 'cursor-not-allowed opacity-55' : 'cursor-ns-resize'
                           }`}
                         >
+                          {/* Beat/Spectrum ambient column light behind slider */}
+                          {binEnergy > 0.06 && (
+                            <div
+                              className="absolute bottom-1 left-1/2 -translate-x-1/2 w-[14px] rounded-sm pointer-events-none transition-[height,opacity] duration-75"
+                              style={{
+                                height: `${barHeightPct}%`,
+                                background: `linear-gradient(180deg, ${barHex}99 0%, ${barHex}18 100%)`,
+                                opacity: Math.min(0.85, 0.2 + binEnergy * 0.65),
+                                boxShadow: glowPx > 2 ? `0 0 ${glowPx}px ${barHex}66` : 'none',
+                              }}
+                            />
+                          )}
                           <div className="absolute top-1 bottom-1 w-[3px] rounded-full bg-[#070a0f] border border-[#242e3c] pointer-events-none" />
                           <div className="absolute left-1 right-1 top-1/2 h-[1px] bg-slate-600/40 pointer-events-none" />
                           {/* Colored fill bar from center */}
@@ -241,12 +285,13 @@ export function EqScreen({
                             className="absolute w-[3px] rounded-full pointer-events-none"
                             style={{
                               backgroundColor: barHex,
-                              opacity: 0.8,
+                              opacity: 0.85,
                               top: val >= 0 ? `${(1 - norm) * 100}%` : '50%',
                               bottom: val >= 0 ? '50%' : `${norm * 100}%`,
+                              boxShadow: binEnergy > 0.2 ? `0 0 ${Math.round(binEnergy * 8)}px ${barHex}` : 'none',
                             }}
                           />
-                          {/* Visual metallic cap */}
+                          {/* Visual metallic cap with live beat glow */}
                           <div
                             className="pointer-events-none absolute w-[22px] h-[11px] rounded-[2px] border border-[#0b1016]"
                             style={{
@@ -255,7 +300,10 @@ export function EqScreen({
                               background: isCyan
                                 ? 'linear-gradient(180deg, #67e8f9 0%, #14b8a6 55%, #0f766e 100%)'
                                 : 'linear-gradient(180deg, #fde68a 0%, #f59e0b 55%, #b45309 100%)',
-                              boxShadow: '0 2px 4px rgba(0,0,0,0.8)',
+                              boxShadow:
+                                binEnergy > 0.22
+                                  ? `0 0 ${glowPx + 2}px ${barHex}, 0 2px 4px rgba(0,0,0,0.8)`
+                                  : '0 2px 4px rgba(0,0,0,0.8)',
                             }}
                           />
                         </div>
@@ -297,6 +345,7 @@ export function EqScreen({
               defaultValue={0}
               label="Right Channel Volume"
               color="amber"
+              meterLevel={lightsActive ? chMeterNorm : 0}
               heightClass="h-full min-h-[96px] short:min-h-[54px]"
               disabled={locked}
               onChange={(v) => onUpdateEq({ rVolDb: v })}

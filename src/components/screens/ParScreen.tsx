@@ -291,7 +291,7 @@ export function ParScreen({
                     e.stopPropagation();
                     setSelectedId(pt.id);
                     draggingId.current = pt.id;
-                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                   }}
                   className="cursor-grab active:cursor-grabbing"
                 >

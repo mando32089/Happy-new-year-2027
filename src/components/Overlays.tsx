@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Monitor, Radio, Settings, ShieldCheck, Smartphone, Volume2, X } from 'lucide-react';
+import { Monitor, Radio, RefreshCw, Settings, ShieldCheck, Smartphone, Volume2, X } from 'lucide-react';
 import { MeterSnapshot, OutputDeviceId } from '../types/dsp';
 import { ROOM_TUNE_FREQS, formatFreq } from '../audio/dspMath';
 import { LedDot } from './HardwareControls';
@@ -343,11 +343,16 @@ export function ExternalAudioModal({
   nativeActive,
   nativeMode,
   nativeSessions,
+  nativeHasControl,
+  nativeVisualizerActive,
   meters,
   onAcceptChange,
   onStartCapture,
   onStartNativeSystemEq,
+  onReattachNativeSystemEq,
   onOpenAndroidSettings,
+  onOpenAndroidBatterySettings,
+  onOpenAndroidEqPanel,
   onStopCapture,
   onClose,
 }: {
@@ -361,11 +366,16 @@ export function ExternalAudioModal({
   nativeActive: boolean;
   nativeMode: string;
   nativeSessions: number;
+  nativeHasControl?: boolean;
+  nativeVisualizerActive?: boolean;
   meters: MeterSnapshot;
   onAcceptChange: (accepted: boolean) => void;
   onStartCapture: (mode: 'display' | 'input') => void;
   onStartNativeSystemEq: () => void;
+  onReattachNativeSystemEq?: () => void;
   onOpenAndroidSettings: () => void;
+  onOpenAndroidBatterySettings?: () => void;
+  onOpenAndroidEqPanel?: () => void;
   onStopCapture: () => void;
   onClose: () => void;
 }) {
@@ -439,7 +449,9 @@ export function ExternalAudioModal({
             )}
             <div className="text-[10px] font-mono-tech text-slate-400 mt-1">
               {nativeActive
-                ? `ANDROID ${nativeMode || 'SYSTEM EQ'} · ช่องสัญญาณที่จับอยู่: ${nativeSessions}`
+                ? `ANDROID ${nativeMode || 'SYSTEM EQ'} · เซสชัน: ${nativeSessions} · สิทธิ์คุมเสียง: ${
+                    nativeHasControl === false ? 'ถูกแย่ง (กดดึงสิทธิ์กลับ)' : 'ปกติ OK'
+                  }${nativeVisualizerActive ? ' · ไฟตามจังหวะ: ON' : ''}`
                 : extActive
                   ? `LEVEL ${meters.rmsDb.toFixed(1)} dB · DSP เปิดอัตโนมัติ`
                   : 'ติ๊กยอมรับสิทธิ์ด้านล่าง แล้วกดเปิดโหมดที่ต้องการ'}
@@ -502,14 +514,36 @@ export function ExternalAudioModal({
                 </div>
               </div>
             </button>
-            <button
-              type="button"
-              onClick={onOpenAndroidSettings}
-              className="hw-btn rounded-lg px-3 py-2 flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-300 hover:text-cyan-200 cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5" />
-              ตั้งค่าแบตเตอรี่ / เบื้องหลัง (สำหรับ OPPO / Realme / Xiaomi)
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              {onReattachNativeSystemEq && (
+                <button
+                  type="button"
+                  onClick={onReattachNativeSystemEq}
+                  className="hw-btn rounded-lg px-2.5 py-2 flex items-center justify-center gap-1.5 text-[11px] font-bold text-emerald-300 hover:text-emerald-200 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  ดึงสิทธิ์เสียงกลับ
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenAndroidBatterySettings ?? onOpenAndroidSettings}
+                className="hw-btn rounded-lg px-2.5 py-2 flex items-center justify-center gap-1.5 text-[11px] font-bold text-slate-300 hover:text-cyan-200 cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                ปิดประหยัดแบตเตอรี่
+              </button>
+              {onOpenAndroidEqPanel && (
+                <button
+                  type="button"
+                  onClick={onOpenAndroidEqPanel}
+                  className="hw-btn rounded-lg px-2.5 py-2 flex items-center justify-center gap-1.5 text-[11px] font-bold text-amber-300 hover:text-amber-200 cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  แผงเสียงระบบ Android
+                </button>
+              )}
+            </div>
           </div>
         )}
 
