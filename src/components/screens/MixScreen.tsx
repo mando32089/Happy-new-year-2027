@@ -15,7 +15,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import { DspProfile, EqLightMode, FxState, MeterSnapshot, MixSends, PresetRecord, SpaState, XovState } from '../../types/dsp';
-import { formatDb } from '../../audio/dspMath';
+import { dbToLinear, formatDb } from '../../audio/dspMath';
 import { AccentColor, LedDot, ScrewCorners, VerticalFader } from '../HardwareControls';
 import { moduleGlowShadow } from '../BeatLightBar';
 
@@ -135,16 +135,16 @@ export function MixScreen({
     {
       id: 'preampDb',
       title: 'PREAMP',
-      subtitle: 'INPUT GAIN',
+      subtitle: 'GAIN 300%',
       color: 'cyan',
-      min: -18,
-      max: 12,
+      min: -36,
+      max: 9.5,
       step: 0.5,
       defaultValue: 0,
       getValue: () => mix.preampDb,
       onChange: (v) => onUpdateMix({ preampDb: v }),
       onSetClick: () => onUpdateMix({ preampDb: 0 }),
-      format: (v) => `${formatDb(v)} dB`,
+      format: (v) => (v <= -35.5 ? '0% OFF' : `${Math.min(300, Math.round(dbToLinear(v) * 100))}%`),
       active: true,
     },
     {
@@ -422,14 +422,14 @@ export function MixScreen({
       title: 'L VOL',
       subtitle: 'LEFT',
       color: 'cyan',
-      min: -12,
+      min: -24,
       max: 12,
       step: 0.5,
       defaultValue: 0,
       getValue: () => spa.lVolDb,
       onChange: (v) => onUpdateSpa({ lVolDb: v }),
       onSetClick: () => onUpdateSpa({ lVolDb: 0 }),
-      format: (v) => `${formatDb(v)} dB`,
+      format: (v) => (v <= -24 ? 'MUTE' : `${formatDb(v)} dB`),
       active: true,
     },
     {
@@ -437,14 +437,14 @@ export function MixScreen({
       title: 'R VOL',
       subtitle: 'RIGHT',
       color: 'amber',
-      min: -12,
+      min: -24,
       max: 12,
       step: 0.5,
       defaultValue: 0,
       getValue: () => spa.rVolDb,
       onChange: (v) => onUpdateSpa({ rVolDb: v }),
       onSetClick: () => onUpdateSpa({ rVolDb: 0 }),
-      format: (v) => `${formatDb(v)} dB`,
+      format: (v) => (v <= -24 ? 'MUTE' : `${formatDb(v)} dB`),
       active: true,
     },
     {

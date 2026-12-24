@@ -147,7 +147,7 @@ export function EqScreen({
           <div className="flex-1 flex items-center w-full py-1.5 min-h-[110px] short:py-0.5 short:min-h-[60px]">
             <VerticalFader
               value={eq.lVolDb}
-              min={-12}
+              min={-24}
               max={12}
               step={0.5}
               defaultValue={0}
@@ -160,7 +160,7 @@ export function EqScreen({
             />
           </div>
           <div className="hw-panel-deep w-full rounded px-1 py-1 short:py-0.5 text-center font-mono-tech text-[11px] short:text-[9px] font-semibold text-cyan-200">
-            {formatDb(eq.lVolDb)} dB
+            {eq.lVolDb <= -24 ? 'MUTE' : `${formatDb(eq.lVolDb)} dB`}
           </div>
         </div>
 
@@ -193,7 +193,7 @@ export function EqScreen({
                 <div className="flex-1 min-w-0 flex items-stretch gap-1 overflow-x-auto hw-scroll pb-0.5">
                   {freqs.map((hz, i) => {
                     const val = values[i] ?? 0;
-                    const norm = Math.max(0, Math.min(1, (val + 12) / 24));
+                    const norm = Math.max(0, Math.min(1, (val + 15) / 30));
                     const bandKey = `${ch}_${hz}_${i}`;
                     const specIdx = Math.min(
                       meters.spectrum.length - 1,
@@ -221,8 +221,8 @@ export function EqScreen({
                           tabIndex={locked || !eq.enabled ? -1 : 0}
                           aria-label={`${ch} band ${formatFreq(hz)} Hz`}
                           aria-orientation="vertical"
-                          aria-valuemin={-12}
-                          aria-valuemax={12}
+                          aria-valuemin={-15}
+                          aria-valuemax={15}
                           aria-valuenow={val}
                           aria-disabled={locked || !eq.enabled}
                           onPointerDown={(e) => {
@@ -232,15 +232,15 @@ export function EqScreen({
                             try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
                             const rect = e.currentTarget.getBoundingClientRect();
                             const frac = 1 - Math.max(0, Math.min(1, (e.clientY - (rect.top + 6)) / Math.max(1, rect.height - 12)));
-                            const next = Math.round((frac * 24 - 12) * 2) / 2;
-                            onSetBand(ch, i, Math.max(-12, Math.min(12, next)));
+                            const next = Math.round((frac * 30 - 15) * 2) / 2;
+                            onSetBand(ch, i, Math.max(-15, Math.min(15, next)));
                           }}
                           onPointerMove={(e) => {
                             if (locked || !eq.enabled || draggingBandRef.current !== bandKey) return;
                             const rect = e.currentTarget.getBoundingClientRect();
                             const frac = 1 - Math.max(0, Math.min(1, (e.clientY - (rect.top + 6)) / Math.max(1, rect.height - 12)));
-                            const next = Math.round((frac * 24 - 12) * 2) / 2;
-                            onSetBand(ch, i, Math.max(-12, Math.min(12, next)));
+                            const next = Math.round((frac * 30 - 15) * 2) / 2;
+                            onSetBand(ch, i, Math.max(-15, Math.min(15, next)));
                           }}
                           onPointerUp={() => {
                             draggingBandRef.current = null;
@@ -253,10 +253,10 @@ export function EqScreen({
                             if (locked || !eq.enabled) return;
                             if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
                               e.preventDefault();
-                              onSetBand(ch, i, Math.min(12, Math.round((val + 0.5) * 2) / 2));
+                              onSetBand(ch, i, Math.min(15, Math.round((val + 0.5) * 2) / 2));
                             } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
                               e.preventDefault();
-                              onSetBand(ch, i, Math.max(-12, Math.round((val - 0.5) * 2) / 2));
+                              onSetBand(ch, i, Math.max(-15, Math.round((val - 0.5) * 2) / 2));
                             } else if (e.key === 'Home') {
                               e.preventDefault();
                               onSetBand(ch, i, 0);
@@ -339,7 +339,7 @@ export function EqScreen({
           <div className="flex-1 flex items-center w-full py-1.5 min-h-[110px] short:py-0.5 short:min-h-[60px]">
             <VerticalFader
               value={eq.rVolDb}
-              min={-12}
+              min={-24}
               max={12}
               step={0.5}
               defaultValue={0}
@@ -352,7 +352,7 @@ export function EqScreen({
             />
           </div>
           <div className="hw-panel-deep w-full rounded px-1 py-1 short:py-0.5 text-center font-mono-tech text-[11px] short:text-[9px] font-semibold text-amber-200">
-            {formatDb(eq.rVolDb)} dB
+            {eq.rVolDb <= -24 ? 'MUTE' : `${formatDb(eq.rVolDb)} dB`}
           </div>
         </div>
       </div>

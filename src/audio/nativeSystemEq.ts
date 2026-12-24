@@ -214,46 +214,55 @@ export function buildNativeSystemEqPayload(
   });
 
   // Main / Master / Preamp / L-R avg mapping using exact 20*log10 dB law
+  // 0% on MAIN, MASTER, PREAMP (<= -35.5 dB), or both L/R muted => true -96 dB silence!
   const mainRatio = clampFinite(profile.mix.main / 100, 0, 3, 1);
   const masterMult = clampFinite(profile.mix.master, 0, 2, 1);
-  const preampDb = clampFinite(profile.mix.preampDb, -18, 12, 0);
+  const preampDb = clampFinite(profile.mix.preampDb, -36, 9.54, 0);
   const gainAllDb = clampFinite(profile.dyn.gainAllDb, -12, 12, 0);
-  const lrAvgDb =
-    ((clampFinite(profile.eq.lVolDb, -12, 12, 0) + clampFinite(profile.eq.rVolDb, -12, 12, 0)) +
-      (clampFinite(profile.spa.lVolDb, -12, 12, 0) + clampFinite(profile.spa.rVolDb, -12, 12, 0))) *
-    0.5;
+  const lMuted = profile.eq.lVolDb <= -24 || profile.spa.lVolDb <= -24;
+  const rMuted = profile.eq.rVolDb <= -24 || profile.spa.rVolDb <= -24;
+  const isMuted = mainRatio < 0.005 || masterMult < 0.005 || preampDb <= -35.5 || (lMuted && rMuted);
+
+  const lEff = lMuted ? -24 : clampFinite(profile.eq.lVolDb, -24, 12, 0) + clampFinite(profile.spa.lVolDb, -24, 12, 0);
+  const rEff = rMuted ? -24 : clampFinite(profile.eq.rVolDb, -24, 12, 0) + clampFinite(profile.spa.rVolDb, -24, 12, 0);
+  const lrAvgDb = (lEff + rEff) * 0.5;
 
   let preGainDb = preampDb + gainAllDb + lrAvgDb;
-  if (mainRatio < 0.01 || masterMult < 0.01) {
-    preGainDb = -18;
+  if (isMuted) {
+    preGainDb = -96;
   } else {
-    preGainDb += 20 * Math.log10(Math.max(0.12, mainRatio * masterMult));
+    preGainDb += 20 * Math.log10(Math.max(0.01, mainRatio * masterMult));
+    if (antiClipOn) {
+      const maxPos = Math.max(0, ...bands10Db);
+      preGainDb -= Math.min(5, Math.max(0, maxPos - 7) * 0.35);
+    }
+    preGainDb = Math.round(clampFinite(preGainDb, -60, 19.5, 0) * 10) / 10;
   }
-  if (antiClipOn) {
-    const maxPos = Math.max(0, ...bands10Db);
-    preGainDb -= Math.min(8, maxPos * 0.45);
-  }
-  preGainDb = Math.round(clampFinite(preGainDb, -18, 12, 0) * 10) / 10;
 
   // BassBoost strength (0..1000)
-  const rawBass =
-    (profile.fx.bassBoostOn ? profile.fx.bassBoostPct * 7 : 0) +
-    (profile.fx.bassPunchOn ? Math.max(0, profile.fx.bassPunchDb) * 35 : 0) +
-    (superDspOn ? 180 : 0);
+  const rawBass = isMuted
+    ? 0
+    : (profile.fx.bassBoostOn ? profile.fx.bassBoostPct * 8 : 0) +
+      (profile.fx.bassPunchOn ? Math.max(0, profile.fx.bassPunchDb) * 40 : 0) +
+      (superDspOn ? 200 : 0);
   const bassStrength = Math.round(clampFinite(rawBass, 0, 1000, 0));
 
   // Virtualizer strength (0..1000)
-  const rawVirt =
-    (profile.spa.surroundOn ? profile.spa.surroundPct * 8.5 : 0) +
-    (profile.party.mode8dOn ? 250 : 0);
+  const rawVirt = isMuted
+    ? 0
+    : (profile.spa.surroundOn ? profile.spa.surroundPct * 8.5 : 0) +
+      (profile.party.mode8dOn ? 250 : 0);
   const virtualizerStrength = Math.round(clampFinite(rawVirt, 0, 1000, 0));
 
-  // LoudnessEnhancer gain in millibels (0..1200)
-  const rawLoud =
-    (profile.fx.loudnessOn ? Math.max(0, profile.fx.loudnessDb) * 80 : 0) +
-    (mainRatio > 1 ? (mainRatio - 1) * 350 : 0) +
-    (superDspOn ? 200 : 0);
-  const loudnessMb = Math.round(clampFinite(rawLoud, 0, 1200, 0));
+  // LoudnessEnhancer gain in millibels (0..1900) so 300% MAIN + PREAMP really cuts through on Android
+  const preampBoostRatio = Math.max(0, Math.pow(10, Math.max(0, preampDb) / 20) - 1);
+  const rawLoud = isMuted
+    ? 0
+    : (profile.fx.loudnessOn ? Math.max(0, profile.fx.loudnessDb) * 90 : 0) +
+      (mainRatio > 1 ? (mainRatio - 1) * 480 : 0) +
+      preampBoostRatio * 220 +
+      (superDspOn ? 220 : 0);
+  const loudnessMb = Math.round(clampFinite(rawLoud, 0, 1900, 0));
 
   const { dyn } = profile;
   const frameDurationMs = latencyMode === 'FAST' ? 10 : latencyMode === 'HI-RES' ? 20 : 15;

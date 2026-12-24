@@ -273,19 +273,19 @@ class DspEngine {
     this.antiClipNode = ctx.createGain();
 
     // True independent Dual L/R 10-node pooled Graphic EQ banks
-    this.eqNodesL = EQ_FREQUENCIES[10].map((hz) => {
+    this.eqNodesL = EQ_FREQUENCIES[10].map((hz, i) => {
       const f = ctx.createBiquadFilter();
-      f.type = 'peaking';
+      f.type = i === 0 ? 'lowshelf' : i === 9 ? 'highshelf' : 'peaking';
       f.frequency.value = hz;
-      f.Q.value = 1.4;
+      f.Q.value = i === 0 || i === 9 ? 0.7071 : 1.9;
       f.gain.value = 0;
       return f;
     });
-    this.eqNodesR = EQ_FREQUENCIES[10].map((hz) => {
+    this.eqNodesR = EQ_FREQUENCIES[10].map((hz, i) => {
       const f = ctx.createBiquadFilter();
-      f.type = 'peaking';
+      f.type = i === 0 ? 'lowshelf' : i === 9 ? 'highshelf' : 'peaking';
       f.frequency.value = hz;
-      f.Q.value = 1.4;
+      f.Q.value = i === 0 || i === 9 ? 0.7071 : 1.9;
       f.gain.value = 0;
       return f;
     });
@@ -628,9 +628,10 @@ class DspEngine {
     this.bypassDryGain.gain.setTargetAtTime(dspOn ? 0 : 1, now, tau);
     this.dspWetGain.gain.setTargetAtTime(dspOn ? 1 : 0, now, tau);
 
-    // Preamp + main gain
-    const preampLin = dbToLinear(clampFinite(profile.mix.preampDb, -18, 12, 0));
-    this.preampNode.gain.setTargetAtTime(preampLin, now, tau);
+    // Preamp + input boost (0% true mute at -36 dB up to 300% at +9.54 dB)
+    const preampDb = clampFinite(profile.mix.preampDb, -36, 9.54, 0);
+    const preampLin = preampDb <= -35.5 ? 0 : dbToLinear(preampDb);
+    this.preampNode.gain.setTargetAtTime(preampLin, now, preampLin === 0 ? 0.004 : tau);
 
     const trimDb = calculateAntiClipTrimDb(profile, antiClipOn);
     this.antiClipNode.gain.setTargetAtTime(dbToLinear(trimDb), now, tau);
@@ -836,10 +837,12 @@ class DspEngine {
     this.delayLNode?.delayTime.setTargetAtTime(delL, now, tau);
     this.delayRNode?.delayTime.setTargetAtTime(delR, now, tau);
 
-    const lGain = dbToLinear(clampFinite(profile.spa.lVolDb + profile.eq.lVolDb, -24, 12, 0));
-    const rGain = dbToLinear(clampFinite(profile.spa.rVolDb + profile.eq.rVolDb, -24, 12, 0));
-    this.gainLNode?.gain.setTargetAtTime(lGain, now, tau);
-    this.gainRNode?.gain.setTargetAtTime(rGain, now, tau);
+    const lMuted = profile.spa.lVolDb <= -24 || profile.eq.lVolDb <= -24;
+    const rMuted = profile.spa.rVolDb <= -24 || profile.eq.rVolDb <= -24;
+    const lGain = lMuted ? 0 : dbToLinear(clampFinite(profile.spa.lVolDb + profile.eq.lVolDb, -36, 12, 0));
+    const rGain = rMuted ? 0 : dbToLinear(clampFinite(profile.spa.rVolDb + profile.eq.rVolDb, -36, 12, 0));
+    this.gainLNode?.gain.setTargetAtTime(lGain, now, lMuted ? 0.004 : tau);
+    this.gainRNode?.gain.setTargetAtTime(rGain, now, rMuted ? 0.004 : tau);
 
     // Dynamics: real 3-band Multiband Compressor (dynamic crossovers + per-band makeup gain) + brickwall limiter
     const { dyn } = profile;
@@ -885,12 +888,13 @@ class DspEngine {
       }
     }
 
-    // Master output gain (smooth 0% = silent through 100% nominal up to 300% boost)
+    // Master output gain (true 0% silent mute through 100% nominal up to 300% boost)
     const masterScale = clampFinite(profile.mix.master, 0, 2, 1);
     const mainNorm = clampFinite(profile.mix.main, 0, 300, 100) / 100;
     const gainAll = dbToLinear(clampFinite(dyn.gainAllDb, -12, 12, 0));
-    const safeOut = clampFinite(masterScale * mainNorm * gainAll * 0.92, 0, 2.2, 0.7);
-    this.masterGainNode?.gain.setTargetAtTime(safeOut, now, tau);
+    const muted = mainNorm <= 0.005 || masterScale <= 0.005 || preampLin === 0;
+    const safeOut = muted ? 0 : clampFinite(masterScale * mainNorm * gainAll, 0, 3.0, 1.0);
+    this.masterGainNode?.gain.setTargetAtTime(safeOut, now, muted ? 0.004 : tau);
   }
 
   // ===== Track Player & Demo Synth =====

@@ -268,10 +268,10 @@ public class SystemEqService extends Service {
             }
             bands10Db = copy;
         }
-        preGainDb = clampFloat(newPreGainDb, -18f, 12f);
+        preGainDb = clampFloat(newPreGainDb, -96f, 20f);
         bassStrength = clampInt(newBassStrength, 0, 1000);
         virtualizerStrength = clampInt(newVirtualizerStrength, 0, 1000);
-        loudnessMb = clampInt(newLoudnessMb, 0, 1200);
+        loudnessMb = clampInt(newLoudnessMb, 0, 1900);
         limiterEnabled = newLimiterEnabled;
         limiterThresholdDb = clampFloat(newLimiterThresholdDb, -18f, 0f);
         limiterReleaseMs = clampFloat(newLimiterReleaseMs, 10f, 500f);
@@ -416,10 +416,10 @@ public class SystemEqService extends Service {
                 }
                 bands10Db = copy;
             }
-            preGainDb = clampFloat((float) obj.optDouble("preGainDb", preGainDb), -18f, 12f);
+            preGainDb = clampFloat((float) obj.optDouble("preGainDb", preGainDb), -96f, 20f);
             bassStrength = clampInt(obj.optInt("bassStrength", bassStrength), 0, 1000);
             virtualizerStrength = clampInt(obj.optInt("virtualizerStrength", virtualizerStrength), 0, 1000);
-            loudnessMb = clampInt(obj.optInt("loudnessMb", loudnessMb), 0, 1200);
+            loudnessMb = clampInt(obj.optInt("loudnessMb", loudnessMb), 0, 1900);
             limiterEnabled = obj.optBoolean("limiterEnabled", limiterEnabled);
             limiterThresholdDb = clampFloat((float) obj.optDouble("limiterThresholdDb", limiterThresholdDb), -18f, 0f);
             limiterReleaseMs = clampFloat((float) obj.optDouble("limiterReleaseMs", limiterReleaseMs), 10f, 500f);
@@ -829,20 +829,22 @@ public class SystemEqService extends Service {
 
     private static void applyToSession(SessionEffects fx) {
         boolean on = dspEnabled;
+        boolean muted = on && preGainDb <= -60f;
         float[] currentBands = bands10Db;
 
         if (Build.VERSION.SDK_INT >= 28 && fx.dp != null && !fx.dpControlLost) {
             try {
-                fx.dp.setInputGainAllChannelsTo(on ? preGainDb : 0f);
+                fx.dp.setInputGainAllChannelsTo(on ? (muted ? -96f : preGainDb) : 0f);
 
                 DynamicsProcessing.Eq preEq = new DynamicsProcessing.Eq(true, on, 10);
                 for (int i = 0; i < 10; i++) {
-                    preEq.setBand(i, new DynamicsProcessing.EqBand(on, EQ_CUTOFF_HZ[i], on ? currentBands[i] : 0f));
+                    float bandGain = !on ? 0f : muted ? -15f : currentBands[i];
+                    preEq.setBand(i, new DynamicsProcessing.EqBand(on, EQ_CUTOFF_HZ[i], bandGain));
                 }
                 fx.dp.setPreEqAllChannelsTo(preEq);
 
                 float[] mbcCutoffs = {mbcLowMidHz, mbcMidHighHz, 20000f};
-                boolean anyDynActive = on && (mbcEnabled || gateEnabled);
+                boolean anyDynActive = on && !muted && (mbcEnabled || gateEnabled);
                 DynamicsProcessing.Mbc mbc = new DynamicsProcessing.Mbc(true, anyDynActive, 3);
                 for (int i = 0; i < 3; i++) {
                     float ratio = mbcEnabled ? mbcRatio[i] : 1.0f;
@@ -868,13 +870,13 @@ public class SystemEqService extends Service {
 
                 DynamicsProcessing.Limiter limiter = new DynamicsProcessing.Limiter(
                         true,
-                        on && limiterEnabled,
+                        on && (muted || limiterEnabled),
                         0,
                         1.0f,
                         limiterReleaseMs,
                         10.0f,
-                        limiterThresholdDb,
-                        0f
+                        muted ? -60f : limiterThresholdDb,
+                        muted ? -60f : 0f
                 );
                 fx.dp.setLimiterAllChannelsTo(limiter);
                 fx.dp.setEnabled(on);
@@ -891,11 +893,15 @@ public class SystemEqService extends Service {
                 short minMb = range != null && range.length >= 2 ? range[0] : -1500;
                 short maxMb = range != null && range.length >= 2 ? range[1] : 1500;
                 for (short b = 0; b < numBands; b++) {
-                    float centerHz = fx.eq.getCenterFreq(b) / 1000f;
-                    float targetDb = on ? sampleEqAtFreq(currentBands, centerHz) : 0f;
-                    int targetMb = Math.round(targetDb * 100f);
-                    short clamped = (short) clampInt(targetMb, minMb, maxMb);
-                    fx.eq.setBandLevel(b, clamped);
+                    if (muted) {
+                        fx.eq.setBandLevel(b, minMb);
+                    } else {
+                        float centerHz = fx.eq.getCenterFreq(b) / 1000f;
+                        float targetDb = on ? sampleEqAtFreq(currentBands, centerHz) : 0f;
+                        int targetMb = Math.round(targetDb * 100f);
+                        short clamped = (short) clampInt(targetMb, minMb, maxMb);
+                        fx.eq.setBandLevel(b, clamped);
+                    }
                 }
                 fx.eq.setEnabled(on);
             } catch (Throwable t) {
@@ -906,25 +912,25 @@ public class SystemEqService extends Service {
         if (fx.bass != null) {
             try {
                 if (fx.bass.getStrengthSupported()) {
-                    fx.bass.setStrength((short) (on ? bassStrength : 0));
+                    fx.bass.setStrength((short) (on && !muted ? bassStrength : 0));
                 }
-                fx.bass.setEnabled(on && bassStrength > 0);
+                fx.bass.setEnabled(on && !muted && bassStrength > 0);
             } catch (Throwable ignored) {}
         }
 
         if (fx.virt != null) {
             try {
                 if (fx.virt.getStrengthSupported()) {
-                    fx.virt.setStrength((short) (on ? virtualizerStrength : 0));
+                    fx.virt.setStrength((short) (on && !muted ? virtualizerStrength : 0));
                 }
-                fx.virt.setEnabled(on && virtualizerStrength > 0);
+                fx.virt.setEnabled(on && !muted && virtualizerStrength > 0);
             } catch (Throwable ignored) {}
         }
 
         if (fx.loud != null) {
             try {
-                fx.loud.setTargetGain(on ? loudnessMb : 0);
-                fx.loud.setEnabled(on && loudnessMb > 0);
+                fx.loud.setTargetGain(on && !muted ? loudnessMb : 0);
+                fx.loud.setEnabled(on && !muted && loudnessMb > 0);
             } catch (Throwable ignored) {}
         }
     }

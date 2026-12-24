@@ -188,7 +188,11 @@ export function ConsoleHeader({
         {/* Brand Module */}
         <div className="hw-panel rounded-lg px-2.5 py-1 short:px-2 short:py-0.5 flex flex-col justify-center shrink-0 border-[#2e3a4a]">
           <div className="flex items-center gap-2">
-            <span className="w-[2px] h-5 short:h-4 rounded-full bg-cyan-400/90" aria-hidden="true" />
+            <img
+              src="/icon.svg"
+              alt="EQ Master PRO"
+              className="w-7 h-7 short:w-5 short:h-5 rounded-md border border-cyan-500/35 shrink-0"
+            />
             <div className="leading-none">
               <div className="text-[9px] short:text-[7.5px] font-display font-semibold tracking-wider text-slate-300 uppercase">
                 DIGITAL SOUND CONSOLE

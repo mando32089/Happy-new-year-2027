@@ -357,7 +357,9 @@ export function calculateAntiClipTrimDb(profile: DspProfile, antiClipOn: boolean
     maxBoost += earMax * 0.25;
   }
 
-  return -clampFinite(maxBoost, 0, 18, 0);
+  // Balanced anti-clip: preserve audible EQ punch up to +6 dB, gently trim excess above that
+  const excess = maxBoost - 6;
+  return excess <= 0 ? 0 : -clampFinite(excess * 0.4, 0, 8, 0);
 }
 
 /** Map Web Audio native BiquadFilterType from UI FilterType. */

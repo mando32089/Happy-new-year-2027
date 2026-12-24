@@ -75,7 +75,7 @@ export interface BandCompState {
 }
 
 export interface MixSends {
-  preampDb: number; // -18..+12
+  preampDb: number; // -36 (0% mute)..+9.54 (300% boost)
   graphic: number; // 0..200%
   eq5: number;
   eq15: number;

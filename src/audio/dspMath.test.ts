@@ -98,10 +98,22 @@ test('resampleCurve scales between 30 and 5/60 bands cleanly', () => {
   assert.equal(resampleCurve([], 10).length, 10);
 });
 
-test('anti-clip trim compensates positive boost and returns 0 when off', () => {
+test('anti-clip trim compensates high boost gently and returns 0 when off or mild', () => {
   const p = createDefaultProfile();
   assert.equal(calculateAntiClipTrimDb(p, false), 0);
-  assert.equal(calculateAntiClipTrimDb(p, true) < -2, true);
+  // Default profile stays under the +6 dB gentle knee
+  p.eq.bandsL[30] = new Array(30).fill(0);
+  p.eq.bandsR[30] = new Array(30).fill(0);
+  p.fx.bassBoostOn = false;
+  p.fx.subBassOn = false;
+  p.fx.bassPunchOn = false;
+  p.fx.loudnessOn = false;
+  assert.equal(calculateAntiClipTrimDb(p, true), 0);
+  // Heavy stacked boost (+12 dB EQ bands) gets balanced trim without canceling the boost
+  p.eq.bandsL[30] = new Array(30).fill(12);
+  p.eq.bandsR[30] = new Array(30).fill(12);
+  const trim = calculateAntiClipTrimDb(p, true);
+  assert.equal(trim < -1 && trim > -4, true);
 });
 
 test('preset payload encode/decode round-trip and security validation', () => {
@@ -150,10 +162,39 @@ test('buildNativeSystemEqPayload produces clamped 10-band Android DSP values', (
   assert.equal(payload.enabled, true);
   assert.equal(payload.bands10Db.length, 10);
   assert.equal(payload.bands10Db.every((v) => v >= -15 && v <= 15), true);
-  assert.equal(payload.preGainDb, -18);
-  assert.equal(payload.bassStrength > 0 && payload.bassStrength <= 1000, true);
-  assert.equal(payload.virtualizerStrength > 0 && payload.virtualizerStrength <= 1000, true);
+  assert.equal(payload.preGainDb, -96);
+  assert.equal(payload.bassStrength, 0);
+  assert.equal(payload.virtualizerStrength, 0);
+  assert.equal(payload.loudnessMb, 0);
   assert.equal(payload.limiterEnabled, true);
+
+  // When both L and R channels are muted (-24 dB), output is completely muted
+  const lrMute = structuredClone(p);
+  lrMute.mix.main = 100;
+  lrMute.spa.lVolDb = -24;
+  lrMute.spa.rVolDb = -24;
+  assert.equal(buildNativeSystemEqPayload(true, false, lrMute, false).preGainDb, -96);
+
+  // MAIN 300% + PREAMP 300% (+9.5 dB) drives full boost headroom
+  const maxBoost = createDefaultProfile();
+  maxBoost.mix.main = 300;
+  maxBoost.mix.preampDb = 9.5;
+  maxBoost.mix.master = 1;
+  maxBoost.dyn.gainAllDb = 0;
+  maxBoost.eq.lVolDb = 0;
+  maxBoost.eq.rVolDb = 0;
+  maxBoost.spa.lVolDb = 0;
+  maxBoost.spa.rVolDb = 0;
+  const maxPayload = buildNativeSystemEqPayload(true, false, maxBoost, false);
+  assert.equal(maxPayload.preGainDb >= 18, true);
+  assert.equal(maxPayload.loudnessMb > 900, true);
+
+  // Active MAIN with FX produces non-zero bass & virtualizer strength
+  const active = structuredClone(p);
+  active.mix.main = 100;
+  const activePayload = buildNativeSystemEqPayload(true, false, active, true);
+  assert.equal(activePayload.bassStrength > 0 && activePayload.bassStrength <= 1000, true);
+  assert.equal(activePayload.virtualizerStrength > 0 && activePayload.virtualizerStrength <= 1000, true);
 
   const bypass = buildNativeSystemEqPayload(false, false, p, false);
   assert.equal(bypass.enabled, false);

@@ -187,7 +187,7 @@ export function SpaScreen({
         </div>
         <RotaryKnob
           value={spa.lVolDb}
-          min={-12}
+          min={-24}
           max={12}
           step={0.5}
           defaultValue={0}
@@ -199,7 +199,7 @@ export function SpaScreen({
           onChange={(lVolDb) => onUpdateSpa({ lVolDb })}
         />
         <div className="text-center">
-          <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">{formatDb(spa.lVolDb)} dB</div>
+          <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">{spa.lVolDb <= -24 ? 'MUTE' : `${formatDb(spa.lVolDb)} dB`}</div>
           <div className="text-[11px] short:text-[9px] text-slate-400 mt-1 short:mt-0">ช่องซ้าย</div>
         </div>
         <button
@@ -223,7 +223,7 @@ export function SpaScreen({
         </div>
         <RotaryKnob
           value={spa.rVolDb}
-          min={-12}
+          min={-24}
           max={12}
           step={0.5}
           defaultValue={0}
@@ -235,7 +235,7 @@ export function SpaScreen({
           onChange={(rVolDb) => onUpdateSpa({ rVolDb })}
         />
         <div className="text-center">
-          <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">{formatDb(spa.rVolDb)} dB</div>
+          <div className="font-mono-tech text-sm short:text-xs font-bold text-slate-100">{spa.rVolDb <= -24 ? 'MUTE' : `${formatDb(spa.rVolDb)} dB`}</div>
           <div className="text-[11px] short:text-[9px] text-slate-400 mt-1 short:mt-0">ช่องขวา</div>
         </div>
         <button
