@@ -282,4 +282,17 @@ test('buildNativeSystemEqPayload maps PAR, Tone, XOV, Party, DYN, 20*log10 gain,
   assert.equal(soloPayload.bands10Db[5] < -5, true);
 });
 
+test('youtube URL/ID extraction and duration parsing handle valid and invalid inputs', async () => {
+  const { extractYouTubeVideoId, parseDurationText } = await import('./youtubeApi');
+  assert.equal(extractYouTubeVideoId('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ?t=12'), 'dQw4w9WgXcQ');
+  assert.equal(extractYouTubeVideoId('https://music.youtube.com/watch?v=UVuprOJLlpg&list=RD'), 'UVuprOJLlpg');
+  assert.equal(extractYouTubeVideoId('https://www.youtube.com/shorts/TOubKzC0KSM'), 'TOubKzC0KSM');
+  assert.equal(extractYouTubeVideoId('https://example.com/watch?v=dQw4w9WgXcQ'), null);
+  assert.equal(extractYouTubeVideoId('not-a-valid-id'), null);
+  assert.equal(parseDurationText('4:26'), 266);
+  assert.equal(parseDurationText('1:37:00'), 5820);
+  assert.equal(parseDurationText('LIVE'), 0);
+});
+
 

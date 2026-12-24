@@ -795,7 +795,7 @@ export default function App() {
         dspEngine.startDemoLoop(track.demoType);
         setIsPlaying(true);
       } else if (track.kind === 'youtube') {
-        showToast('ลิงก์ YouTube เป็นบุ๊กมาร์ก (กรุณาเพิ่มไฟล์ MP3 เพื่อประมวลผลผ่าน DSP)');
+        showToast(`เปิด "${track.title}" ในตัวเล่น YouTube แล้ว`);
         setIsPlaying(false);
       }
     },
@@ -1329,16 +1329,17 @@ export default function App() {
             meters={meters}
             hasLiveAudio={hasLiveAudio}
             onAddFiles={handleAddFiles}
-            onAddYoutubeLink={(url, title) => {
+            onAddYoutubeLink={(url, title, duration = 0, artist) => {
               const item: TrackItem = {
                 id: `yt_${Date.now()}`,
                 title,
+                artist,
                 url,
                 kind: 'youtube',
-                durationSec: 0,
+                durationSec: duration,
               };
               setTracks((p) => [...p, item]);
-              showToast(`เพิ่มลิงก์ "${title}" แล้ว · กดรับเสียง YouTube/Spotify เพื่อปรับ EQ`);
+              showToast(`เพิ่ม "${title}" ลงเพลย์ลิสต์แล้ว`);
             }}
             extActive={extActive}
             onOpenExternalAudio={() => {

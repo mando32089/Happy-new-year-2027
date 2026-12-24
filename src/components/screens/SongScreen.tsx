@@ -1,20 +1,32 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  ExternalLink,
   FolderOpen,
   ListMusic,
+  Loader2,
   Music,
   Pause,
   Play,
   Plus,
   Radio,
   Repeat,
+  Search,
   Shuffle,
   SkipBack,
   SkipForward,
   Trash2,
+  X,
 } from 'lucide-react';
 import { MeterSnapshot, RepeatMode, TrackItem } from '../../types/dsp';
 import { formatTime } from '../../audio/dspMath';
+import {
+  buildSafeYouTubeEmbedUrl,
+  buildSafeYouTubeMusicUrl,
+  extractYouTubeVideoId,
+  fetchYouTubeSuggested,
+  searchYouTube,
+  type YouTubeSearchItem,
+} from '../../audio/youtubeApi';
 
 interface SongScreenProps {
   tracks: TrackItem[];
@@ -27,7 +39,7 @@ interface SongScreenProps {
   meters: MeterSnapshot;
   hasLiveAudio?: boolean;
   onAddFiles: (files: FileList | null) => void;
-  onAddYoutubeLink: (url: string, title: string) => void;
+  onAddYoutubeLink: (url: string, title: string, durationSec?: number, artist?: string) => void;
   extActive: boolean;
   onOpenExternalAudio: () => void;
   onSelectTrack: (id: string) => void;
@@ -43,6 +55,9 @@ interface SongScreenProps {
 }
 
 type VizMode = 'BARS' | 'MIRROR' | 'PEAK';
+type YtDrawerTab = 'search' | 'link';
+
+const QUICK_YT_TAGS = ['ลูกทุ่ง', 'หมอลำ', 'สามช่า', 'เบสหนัก ทดสอบลำโพง', 'Acoustic'];
 
 export function SongScreen({
   tracks,
@@ -73,13 +88,78 @@ export function SongScreen({
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const [vizMode, setVizMode] = useState<VizMode>('BARS');
   const [showPlaylist, setShowPlaylist] = useState(true);
+
+  // YouTube drawer (Search via /api/youtube + Paste Link)
   const [ytOpen, setYtOpen] = useState(false);
+  const [ytTab, setYtTab] = useState<YtDrawerTab>('search');
+  const [ytQuery, setYtQuery] = useState('');
+  const [ytResults, setYtResults] = useState<YouTubeSearchItem[]>([]);
+  const [ytLoading, setYtLoading] = useState(false);
+  const [ytError, setYtError] = useState<string | null>(null);
+  const [ytActiveVideo, setYtActiveVideo] = useState<{ id: string; title: string } | null>(null);
+
+  // Link tab state
   const [ytUrl, setYtUrl] = useState('');
   const [ytTitle, setYtTitle] = useState('');
 
   const currentTrack = tracks.find((t) => t.id === currentTrackId) ?? null;
   const repeatLabel = repeatMode === 'ALL' ? 'วน: ทั้งหมด' : repeatMode === 'ONE' ? 'วน: เพลงเดียว' : 'วน: ปิด';
   const pct = durationSec > 0 ? Math.min(100, (currentTimeSec / durationSec) * 100) : 0;
+
+  // Auto-open embedded player when user selects a YouTube track in the playlist
+  useEffect(() => {
+    if (currentTrack?.kind === 'youtube' && currentTrack.url) {
+      const vid = extractYouTubeVideoId(currentTrack.url);
+      if (vid) {
+        setYtActiveVideo({ id: vid, title: currentTrack.title });
+      }
+    }
+  }, [currentTrack?.id, currentTrack?.kind, currentTrack?.url, currentTrack?.title]);
+
+  // Load suggested videos from youtube-search-api when drawer first opens
+  useEffect(() => {
+    if (!ytOpen || ytTab !== 'search' || ytResults.length > 0 || ytQuery.trim().length > 0) return;
+    let alive = true;
+    setYtLoading(true);
+    void fetchYouTubeSuggested(9)
+      .then((items) => {
+        if (alive && items.length > 0) setYtResults(items);
+      })
+      .finally(() => {
+        if (alive) setYtLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [ytOpen, ytTab, ytResults.length, ytQuery]);
+
+  const runYouTubeSearch = async (queryText: string) => {
+    const q = queryText.trim();
+    if (!q) return;
+    setYtQuery(q);
+    setYtLoading(true);
+    setYtError(null);
+    try {
+      const items = await searchYouTube(q, 12);
+      setYtResults(items);
+      if (items.length === 0) {
+        setYtError('ไม่พบเพลงที่ตรงกับคำค้นหา ลองคำอื่นนะครับ');
+      }
+    } catch (err) {
+      setYtResults([]);
+      setYtError(
+        err instanceof Error
+          ? `${err.message} (ต้องเชื่อมต่ออินเทอร์เน็ต/เซิร์ฟเวอร์ API)`
+          : 'ค้นหา YouTube ไม่สำเร็จ',
+      );
+    } finally {
+      setYtLoading(false);
+    }
+  };
+
+  const handlePlayYoutubeItem = (item: { id: string; title: string; url: string; durationSec?: number; channel?: string }) => {
+    setYtActiveVideo({ id: item.id, title: item.title });
+  };
 
   const cycleViz = () => {
     setVizMode((m) => (m === 'BARS' ? 'MIRROR' : m === 'MIRROR' ? 'PEAK' : 'BARS'));
@@ -91,6 +171,9 @@ export function SongScreen({
     const srcIdx = Math.min(meters.spectrum.length - 1, Math.floor((i / bars) * meters.spectrum.length));
     return liveViz ? Math.max(0.03, meters.spectrum[srcIdx] ?? 0) : 0;
   });
+
+  const activeEmbedUrl = ytActiveVideo ? buildSafeYouTubeEmbedUrl(ytActiveVideo.id) : '';
+  const activeYtMusicUrl = ytActiveVideo ? buildSafeYouTubeMusicUrl(ytActiveVideo.id) : '';
 
   return (
     <div className="flex flex-col h-full gap-2 p-2 min-h-0">
@@ -135,7 +218,6 @@ export function SongScreen({
           onClick={() => {
             const input = folderInputRef.current;
             const supportsDir = input && 'webkitdirectory' in input;
-            // On iOS Safari / browsers without folder picking, fall back to multi-file picker
             if (supportsDir && !/iphone|ipad|ipod/i.test(navigator.userAgent)) {
               input.click();
             } else {
@@ -160,12 +242,13 @@ export function SongScreen({
         <button
           type="button"
           onClick={() => setYtOpen((v) => !v)}
+          aria-pressed={ytOpen}
           className={`hw-btn rounded-lg px-3.5 h-9 flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
-            ytOpen ? 'hw-btn-active-red text-rose-200' : 'text-slate-100'
+            ytOpen ? 'hw-btn-active-red text-rose-200' : 'text-rose-200 border-rose-500/40'
           }`}
         >
-          <Play className="w-3 h-3 fill-current" />
-          <span>ลิงก์ YouTube</span>
+          <Play className="w-3 h-3 fill-rose-400 text-rose-400" />
+          <span>YouTube</span>
         </button>
 
         <button
@@ -222,38 +305,220 @@ export function SongScreen({
         </button>
       </div>
 
-      {/* Inline YouTube Bookmark Drawer */}
+      {/* Inline YouTube Search API & Link Drawer */}
       {ytOpen && (
-        <form
-          className="hw-panel rounded-lg p-2.5 flex flex-wrap items-center gap-2 shrink-0"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!ytUrl.trim()) return;
-            onAddYoutubeLink(ytUrl.trim(), ytTitle.trim() || ytUrl.trim());
-            setYtUrl('');
-            setYtTitle('');
-            setYtOpen(false);
-          }}
-        >
-          <input
-            type="url"
-            value={ytUrl}
-            onChange={(e) => setYtUrl(e.target.value)}
-            placeholder="วางลิงก์ YouTube เช่น https://youtu.be/..."
-            required
-            className="hw-panel-deep rounded px-2.5 py-1.5 text-xs text-slate-100 flex-1 min-w-[200px] outline-none focus:border-cyan-400"
-          />
-          <input
-            type="text"
-            value={ytTitle}
-            onChange={(e) => setYtTitle(e.target.value)}
-            placeholder="ชื่อเพลง (ไม่บังคับ)"
-            className="hw-panel-deep rounded px-2.5 py-1.5 text-xs text-slate-100 w-48 outline-none focus:border-cyan-400"
-          />
-          <button type="submit" className="hw-btn hw-btn-active-cyan rounded px-4 py-1.5 text-xs font-bold text-cyan-200 cursor-pointer">
-            เพิ่มเข้ารายการ
-          </button>
-        </form>
+        <div className="hw-panel rounded-xl p-2.5 flex flex-col gap-2 shrink-0 max-h-[52vh] overflow-y-auto hw-scroll border-rose-500/35">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setYtTab('search')}
+                className={`hw-btn rounded-md px-3 h-7 text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  ytTab === 'search' ? 'hw-btn-active-red text-rose-100' : 'text-slate-300'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>ค้นหา YouTube</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setYtTab('link')}
+                className={`hw-btn rounded-md px-3 h-7 text-xs font-bold cursor-pointer ${
+                  ytTab === 'link' ? 'hw-btn-active-cyan text-cyan-100' : 'text-slate-300'
+                }`}
+              >
+                วางลิงก์
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setYtOpen(false)}
+              aria-label="ปิดหน้าต่าง YouTube"
+              className="hw-btn rounded-md w-7 h-7 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {ytTab === 'search' ? (
+            <>
+              <form
+                className="flex items-center gap-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void runYouTubeSearch(ytQuery);
+                }}
+              >
+                <input
+                  type="text"
+                  value={ytQuery}
+                  onChange={(e) => setYtQuery(e.target.value)}
+                  placeholder="พิมพ์ชื่อเพลง หรือศิลปิน เช่น ลูกทุ่ง, หมอลำ..."
+                  className="hw-panel-deep rounded-lg px-3 py-1.5 text-xs text-slate-100 flex-1 min-w-[160px] outline-none focus:border-rose-400"
+                />
+                <button
+                  type="submit"
+                  disabled={ytLoading || !ytQuery.trim()}
+                  className="hw-btn hw-btn-active-red rounded-lg px-3.5 h-8 text-xs font-bold text-rose-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                >
+                  {ytLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                  <span>ค้นหา</span>
+                </button>
+              </form>
+
+              {/* Quick genre tags */}
+              <div className="flex items-center gap-1.5 overflow-x-auto hw-scroll pb-0.5">
+                {QUICK_YT_TAGS.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => void runYouTubeSearch(tag)}
+                    className="hw-btn rounded-md px-2.5 h-6 text-[10px] font-semibold text-slate-200 hover:text-rose-200 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+
+              {ytError && (
+                <div className="text-[11px] text-amber-200 bg-amber-950/50 border border-amber-500/35 rounded-lg px-2.5 py-1.5">
+                  {ytError}
+                </div>
+              )}
+
+              {ytResults.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-[240px] overflow-y-auto hw-scroll pr-0.5">
+                  {ytResults.map((item) => (
+                    <div
+                      key={item.id}
+                      className="hw-panel-deep rounded-lg p-1.5 flex items-center gap-2 min-w-0 hover:border-rose-400/50"
+                    >
+                      <img
+                        src={item.thumbnail}
+                        alt=""
+                        loading="lazy"
+                        className="w-16 h-11 rounded object-cover shrink-0 bg-[#0b1016]"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-semibold text-slate-100 truncate">{item.title}</div>
+                        <div className="text-[9.5px] text-slate-400 truncate">
+                          {item.channel} · {item.durationText}
+                        </div>
+                        <div className="flex items-center gap-1 mt-1">
+                          <button
+                            type="button"
+                            onClick={() => handlePlayYoutubeItem(item)}
+                            className="px-2 py-0.5 rounded bg-rose-600/80 hover:bg-rose-500 text-[10px] font-bold text-white cursor-pointer"
+                          >
+                            เล่น
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onAddYoutubeLink(item.url, item.title, item.durationSec, item.channel)}
+                            className="px-2 py-0.5 rounded bg-[#182430] border border-cyan-500/40 text-[10px] font-semibold text-cyan-200 hover:bg-[#1e3142] cursor-pointer"
+                          >
+                            + รายการ
+                          </button>
+                          <a
+                            href={buildSafeYouTubeMusicUrl(item.id)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`เปิด ${item.title} ใน YouTube Music`}
+                            className="px-1.5 py-0.5 rounded bg-[#18202b] border border-[#304054] text-[10px] text-slate-300 hover:text-white inline-flex items-center gap-0.5"
+                          >
+                            <ExternalLink className="w-2.5 h-2.5" />
+                            <span>แอป</span>
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <form
+              className="flex flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = ytUrl.trim();
+                if (!trimmed) return;
+                const vid = extractYouTubeVideoId(trimmed);
+                const finalTitle = ytTitle.trim() || (vid ? `YouTube (${vid})` : trimmed);
+                onAddYoutubeLink(trimmed, finalTitle);
+                if (vid) setYtActiveVideo({ id: vid, title: finalTitle });
+                setYtUrl('');
+                setYtTitle('');
+              }}
+            >
+              <input
+                type="url"
+                value={ytUrl}
+                onChange={(e) => setYtUrl(e.target.value)}
+                placeholder="วางลิงก์ YouTube เช่น https://youtu.be/..."
+                required
+                className="hw-panel-deep rounded px-2.5 py-1.5 text-xs text-slate-100 flex-1 min-w-[200px] outline-none focus:border-cyan-400"
+              />
+              <input
+                type="text"
+                value={ytTitle}
+                onChange={(e) => setYtTitle(e.target.value)}
+                placeholder="ชื่อเพลง (ไม่บังคับ)"
+                className="hw-panel-deep rounded px-2.5 py-1.5 text-xs text-slate-100 w-48 outline-none focus:border-cyan-400"
+              />
+              <button type="submit" className="hw-btn hw-btn-active-cyan rounded px-4 py-1.5 text-xs font-bold text-cyan-200 cursor-pointer">
+                เพิ่ม & เปิดเล่น
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* Embedded YouTube Player (when active) */}
+      {ytActiveVideo && activeEmbedUrl && (
+        <div className="hw-panel rounded-xl p-2 flex flex-col gap-1.5 shrink-0 border-rose-500/40">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Play className="w-3.5 h-3.5 fill-rose-400 text-rose-400 shrink-0" />
+              <span className="text-xs font-semibold text-rose-100 truncate">{ytActiveVideo.title}</span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <a
+                href={activeYtMusicUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hw-btn rounded-md px-2.5 h-7 text-[10px] font-bold text-amber-200 inline-flex items-center gap-1"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>เปิดแอป YouTube</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setYtActiveVideo(null)}
+                aria-label="ปิดตัวเล่น YouTube"
+                className="hw-btn rounded-md w-7 h-7 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-col md:flex-row gap-2 items-stretch">
+            <div className="relative w-full md:w-[320px] aspect-video rounded-lg overflow-hidden bg-black shrink-0">
+              <iframe
+                src={activeEmbedUrl}
+                title={ytActiveVideo.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="w-full h-full border-0"
+              />
+            </div>
+            <div className="text-[11px] text-slate-300 leading-relaxed flex flex-col justify-center gap-1 px-1">
+              <div className="font-semibold text-cyan-200">วิธีปรับเสียง EQ กับเพลง YouTube นี้:</div>
+              <div>• มือถือ Android APK: แตะ “เปิดแอป YouTube” ด้านบน แล้วเปิดระบบปรับเสียงทั้งเครื่องเพื่อแต่งเสียงพื้นหลังได้ทันที</div>
+              <div>• คอมพิวเตอร์ Chrome/Edge: กดปุ่ม “รับเสียง YouTube/Spotify” แล้วเลือกแท็บนี้เพื่อให้ DSP ปรับเสียงแบบสด</div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Split Main Body: Playlist + LED Spectrum */}
@@ -294,7 +559,7 @@ export function SongScreen({
                       <div className="min-w-0">
                         <div className="text-xs font-semibold truncate">{t.title}</div>
                         <div className="text-[10px] text-slate-400 truncate">
-                          {t.kind === 'demo' ? 'เพลงเดโมในระบบ' : t.kind === 'youtube' ? 'ลิงก์ YouTube' : 'ไฟล์เสียงในเครื่อง'} · {formatTime(t.durationSec)}
+                          {t.kind === 'demo' ? 'เพลงเดโมในระบบ' : t.kind === 'youtube' ? 'YouTube' : 'ไฟล์เสียงในเครื่อง'} · {formatTime(t.durationSec)}
                         </div>
                       </div>
                     </button>
